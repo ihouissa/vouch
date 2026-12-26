@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+export PROJ_NETWORK=OFF OPENBLAS_NUM_THREADS=1 OMP_THREAD_LIMIT=1
+python=.venv/bin/python
+if [ ! -x "$python" ]; then
+    echo "Create the Python environment first. See Start it in README.md." >&2
+    exit 1
+fi
+case "${1:-}" in
+  workspace) shift; node ui/build.mjs; exec "$python" -m vouch.workspace "$@" ;;
+  test) shift; exec "$python" -m unittest "$@" ;;
+  fixtures) shift; exec "$python" -m tests.drawing_set "$@" ;;
+  *) exec "$python" -m vouch "$@" ;;
+esac

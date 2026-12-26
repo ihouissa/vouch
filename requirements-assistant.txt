@@ -1,0 +1,2 @@
+# Optional local stdio bridge only. The browser app works without this package.
+mcp==2.4.1

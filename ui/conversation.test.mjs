@@ -1,0 +1,173 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  buildingChange,
+  buildingPrice,
+  buildingView,
+  buildRequest,
+  clean,
+  evidenceQuestion,
+  sourceDecision,
+  comparison,
+  lastReply,
+  optionIndex,
+  rankOptions,
+  warehouseEdits,
+  warehouseReply,
+} from './src/conversation.js'
+
+const rows = [
+  { id: 'L1', name: 'Entry', ids: ['L1-S1'] },
+  { id: 'L2', name: 'Upper', ids: ['L2-S1'] },
+]
+const warehouse = {
+  model: {
+    params: { length: 30, width: 20, pitch: 10 },
+    totals: { slab_m3: 90, pads_m3: 8.64 },
+    elements: [
+      { id: 'pad', type: 'pad', size: [1, 1, 1], material: 'concrete', quantities: { pads_m3: 1 } },
+    ],
+  },
+  bill: {
+    scope: 'Trial inputs only',
+    rows: [
+      { label: 'Slab', metric: 'slab_m3', cost: 23400, parts: [{ id: 'slab' }] },
+      { label: 'Pads', metric: 'pads_m3', cost: 2629.15, parts: [{ id: 'pad' }] },
+      { label: 'Steel', metric: 'frame_kg', cost: 600, parts: [] },
+    ],
+  },
+  programme: { dated: true, tasks: [{ title: 'Start', start: '2027-03-01', end: '2027-03-12' }] },
+}
+test('warehouse follow-up uses the requested concrete quantities only', () => {
+  const reply = warehouseReply(warehouse, 'Can you please show concrete?')
+  assert.match(reply.summary, /98.64 m³/)
+  assert.match(warehouseReply(warehouse, 'What will that cost?', null, reply).summary, /26,029.15/)
+  assert.match(
+    warehouseReply(warehouse, 'What will this cost?', 'pad', reply).summary,
+    /Whole estimate lines containing pad/,
+  )
+  const pads = warehouseReply(warehouse, 'How much concrete is in the pads?')
+  assert.deepEqual(warehouseReply(warehouse, 'Price that', null, pads).rows, [['Pads', 'NZD 2,629.15']])
+  assert.throws(() => warehouseReply(warehouse, 'Price that', null, { metrics: ['unknown'] }))
+})
+test('explicit zero, missing rates and absent measurements stay distinct', () => {
+  const rows = warehouse.bill.rows.map((r) => ({ ...r, cost: r.metric === 'slab_m3' ? 0 : null }))
+  const sample = { ...warehouse, bill: { rows } }
+  assert.match(warehouseReply(sample, 'Show costs').summary, /NZD 0.00. 2 unpriced/)
+  assert.match(warehouseReply(sample, 'Price it', null, { metrics: ['pads_m3'] }).summary, /unpriced/)
+  assert.throws(() => warehouseReply(sample, 'Show roof area'), /missing/)
+  assert.throws(() => warehouseReply({ ...sample, model: null }, 'Show the estimate'), /drawing/)
+})
+test('only explicit requests start imports or invoke project tools', () => {
+  assert.ok(buildRequest('Please build a model from these drawings'))
+  assert.ok(!buildRequest('Use this PDF to replace the saved model'))
+  assert.ok(!buildRequest('Create a model and change the slab'))
+  assert.equal(warehouseReply(warehouse, 'Show me the construction sequence').files[1], 'activities.xer')
+  assert.throws(() => warehouseReply(warehouse, 'Show the programme then delete it'))
+  assert.equal(warehouseReply(warehouse, 'Add another bay.').edit, 'add another bay')
+  assert.equal(clean('Could you please show me the plans?'), 'show the plans')
+})
+test('follow-ups stay within the current revision and conversation', () => {
+  const reply = { alternatives: [{ size: '150 mm' }] }
+  const thread = [
+    { rev: 2, reply },
+    { rev: 2, reply: { summary: 'Other' } },
+  ]
+  assert.equal(comparison(thread, 2), reply.alternatives)
+  assert.equal(comparison(thread, 3), undefined)
+  assert.equal(lastReply(thread, 1), null)
+  assert.equal(lastReply(thread, 2), thread[1].reply)
+  assert.equal(comparison([], 2), undefined)
+  assert.equal(optionIndex('switch to scheme d'), 3)
+  assert.equal(optionIndex('use option 9'), 8)
+  assert.equal(optionIndex('use option 3 and save'), null)
+})
+test('design comparisons retain all instructions and do not rank missing prices', () => {
+  assert.deepEqual(
+    warehouseEdits('compare roof pitch at 12, 15 and 18 degrees'),
+    [12, 15, 18].map((n) => 'Set roof pitch to ' + n + ' degrees'),
+  )
+  assert.deepEqual(warehouseEdits('compare add another bay vs raise pitch by 5 degrees'), [
+    'add another bay',
+    'raise pitch by 5 degrees',
+  ])
+  assert.throws(() => warehouseEdits('compare slab thickness at 1, 2, 3, 4 mm'))
+  const cases = [
+    { name: 'A', total: 0, delta: -20, finish: '2027-01-02' },
+    { name: 'B', total: 10, delta: -10, finish: '2027-01-02' },
+  ]
+  assert.match(rankOptions('which is cheapest', cases).summary, /Option A/)
+  assert.match(rankOptions('which finishes earliest', cases).summary, /Tied options A, B/)
+  assert.throws(
+    () => rankOptions('which is cheapest', [...cases, { subtotal: 2, delta: null }]),
+    /incomplete/,
+  )
+  assert.throws(() => rankOptions('which is fastest', [{ error: 'invalid' }]), /finish/)
+})
+test('building price follows the correct selected part, level and quantity', () => {
+  const prior = { quantity: 'concrete in slabs on entry' }
+  assert.equal(
+    buildingPrice('what will that cost', 'L2-S1', prior),
+    'cost of concrete in slabs on entry',
+  )
+  assert.equal(buildingPrice('what will this cost', 'L2-S1', prior), 'cost of this part')
+  assert.equal(buildingPrice('how much does the project cost', 'L2-S1', prior), 'priced subtotal')
+  assert.throws(() => buildingPrice('what will that cost', null, null))
+  assert.throws(() => buildingPrice('what will this part cost', null, prior))
+})
+test('ask for a level before applying ambiguous slab changes', () => {
+  const clarify = buildingChange('make the slab 175 mm', rows)
+  assert.equal(clarify.clarifySlab, '175 mm')
+  assert.equal(buildingChange('upper', rows, null, null, clarify), 'set slab thickness on L2 to 175 mm')
+  assert.equal(buildingChange('show drawings', rows, null, null, clarify), null)
+  assert.equal(
+    buildingChange('make this slab 175 mm thick', rows, 'L1-S1', 'slab'),
+    'set slab thickness on L1 to 175 mm',
+  )
+  assert.throws(() => buildingChange('make this slab 175 mm', rows, 'L1-W1', 'wall'))
+  assert.equal(
+    buildingChange('set slab thickness on l1 to 175 mm', rows),
+    'set slab thickness on l1 to 175 mm',
+  )
+  assert.equal(buildingChange('make this door width 120 cm', rows), 'set selected door width to 120 cm')
+})
+test('level visibility and cut commands require exact targets', () => {
+  assert.equal(buildingView('show only upper', rows).level, 2)
+  assert.equal(buildingView('show l1', rows).level, 1)
+  assert.equal(buildingView('hide roof', rows).cut, true)
+  assert.equal(buildingView('show all levels', rows).single, false)
+  assert.throws(() => buildingView('show only unknown', rows))
+  assert.throws(() => buildingView('show only upper', [...rows, rows[1]]))
+})
+
+test('source questions use only the last relevant answer and never trigger an edit', () => {
+  const prior = { matches: [], question: 'slab thickness' }
+  assert.equal(evidenceQuestion('Does that match the model?', prior), prior.question)
+  assert.equal(evidenceQuestion('Does that match the model?'), null)
+  assert.equal(evidenceQuestion('What about roof pitch?', prior), 'what about roof pitch')
+  assert.equal(
+    evidenceQuestion('What do the specs say about fire doors?'),
+    'what do the specs say about fire doors',
+  )
+  for (const q of [
+    'Set slab thickness to 125 mm',
+    'Show drawings',
+    'Export drawings',
+    'Add another bay',
+    'What will that cost?',
+  ])
+    assert.equal(evidenceQuestion(q, prior), null)
+})
+
+test('a typed source decision needs a reason and one exact result', () => {
+  const hit = { canPreview: true, name: 'Pricing.csv', hash: 'abc', index: 1, value: 0.125 }
+  const prior = { field: 'thickness', matches: [hit], count: 1 }
+  const arg = { file: 'abc', index: 1, reason: 'Trial' }
+  for (const text of ['Try 125 mm', 'Use the spreadsheet value', 'Preview Pricing.csv'])
+    assert.deepEqual(sourceDecision(text + ' because Trial', prior), arg)
+  assert.equal(sourceDecision('Try 125 mm', prior), null)
+  assert.equal(sourceDecision('Try 125 mm because Trial', null), null)
+  assert.throws(() => sourceDecision('Try 100 mm because Trial', prior))
+  assert.throws(() => sourceDecision('Try 125 mm because Trial', { ...prior, matches: [hit, hit] }))
+  assert.throws(() => sourceDecision('Try 125 mm because Trial', { ...prior, count: 2 }))
+})

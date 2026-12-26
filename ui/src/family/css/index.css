@@ -1,0 +1,7 @@
+/* Import this file, then ONE theme file. With Tailwind 4: import "tailwindcss" first, then this, then tailwind.css. */
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-500.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
+@import "./tokens.css";
+@import "./family.css";

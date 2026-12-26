@@ -1,0 +1,24 @@
+name: Check the workspace
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.0'
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-urw-base35 tesseract-ocr tesseract-ocr-eng
+      - run: python3.12 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+      - run: cd ui && npx --yes pnpm@11.8.0 install --frozen-lockfile --ignore-scripts
+      - run: node ui/build.mjs
+      - run: node --test ui/*.test.mjs
+      - run: ./run test discover -s tests -t .

@@ -1,0 +1,874 @@
+/* Family tokens shared by tools, source viewers, analysis and the two model workspaces. */
+:root {
+  --ink: var(--fam-ink);
+  --muted: var(--fam-soft);
+  --line: var(--fam-line);
+  --paper: var(--fam-surface);
+  --canvas: var(--fam-bg);
+  --action: var(--fam-main);
+  --tint: var(--fam-tint);
+  --hover: var(--fam-tint-hover);
+  --s: var(--fam-space-1);
+  --m: var(--fam-space-2);
+  --l: var(--fam-space-3);
+  --xl: var(--fam-space-4);
+  --pad: var(--fam-space-5);
+  --radius: var(--fam-radius-control);
+  --curve: var(--fam-radius-panel);
+  --shadow: var(--fam-shadow);
+  --small: var(--fam-text-small);
+  --text: var(--fam-text-body);
+  --title: var(--fam-text-large);
+  --font-mono: ui-monospace, monospace;
+  --letter-spacing-wider: 0.035em;
+  --radius-pill: var(--fam-radius-small);
+  --layout-rightrail-narrow: 300px;
+  --scene-grid: #c2c2ca;
+  --scene-edge: #2f3540;
+  --scene-column: #637e8b;
+  --scene-rafter: #7896a2;
+  --scene-roof: #9cb1ba;
+  --scene-wall: #b3bdca;
+  --scene-plate: #374e57;
+  --scene-bolt: #475b64;
+  --scene-footing: #9aa3af;
+  --scene-slab: #c2c5ca;
+  --scene-selected: #ff992e;
+  --scene-added: #10a386;
+  --axis-x: #bb4141;
+  --axis-y: #22865c;
+  --axis-z: #225ad6;
+}
+:root[data-scene='dark'] {
+  --scene-grid: #51515b;
+  --scene-edge: #0d1017;
+  --scene-column: #86b2c3;
+  --scene-rafter: #afc4dd;
+  --scene-roof: #688696;
+  --scene-wall: #557789;
+  --scene-plate: #a6bbc7;
+  --scene-bolt: #cedeeb;
+  --scene-footing: #838f9c;
+  --scene-slab: #6c7583;
+  --scene-added: #23ce96;
+  --axis-x: #ff8888;
+  --axis-y: #55dfac;
+  --axis-z: #78a9ff;
+}
+
+.fam-shell {
+  height: 100dvh;
+}
+.vouchFrame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.fam-side {
+  margin: 0;
+  align-items: stretch;
+  order: 0;
+  width: auto;
+  justify-content: flex-start;
+}
+/* Leave room for Programme without breaking the label across lines. */
+@media (min-width: 900px) {
+  .fam-shell[data-rail] {
+    --fam-size-side: 82px;
+  }
+}
+.fam-nav {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.studyHead {
+  flex-wrap: nowrap;
+  padding: var(--s) var(--xl);
+  min-height: 44px;
+  background: var(--paper);
+}
+.studyHead .project {
+  min-width: 0;
+  padding: 0 var(--m);
+  font-weight: 600;
+}
+.project span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.controls {
+  margin-left: auto;
+  gap: var(--s);
+}
+.controls .fam-btn {
+  padding-inline: var(--l);
+}
+.controls [data-icon] {
+  padding: 0;
+}
+.workspace,
+.studio {
+  display: flex;
+  position: relative;
+  padding: var(--l);
+  gap: var(--l);
+  background: var(--fam-bg);
+}
+.workspace > article {
+  min-height: 0;
+}
+.workspace[data-screen='Model'],
+.studio:has([data-mode='model']) {
+  background: var(--tint);
+}
+.workspace[data-screen='Model'] article {
+  background: transparent;
+}
+.workspace[data-screen='Model'] .scene {
+  overflow: hidden;
+}
+main.workspace > aside,
+.projectChat:not([hidden]) {
+  position: relative;
+  inset: auto;
+  z-index: 2;
+  flex: none;
+  width: clamp(296px, 22vw, 352px);
+  background: var(--fam-raised);
+  border: 0;
+  padding: 0;
+  box-shadow: var(--shadow);
+  border-radius: var(--curve);
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+main.workspace > aside {
+  padding: var(--xl);
+  overflow: auto;
+}
+.workspace[data-focus] {
+  padding: 0;
+}
+.workspace[data-focus] :is(.floating, .previewBar, .schemeSwitcher) {
+  display: none;
+}
+.workspace .stage {
+  inset: 0;
+}
+.workspace .stage .tools {
+  display: grid;
+  gap: 2px;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.workspace .stage .seg {
+  gap: 2px;
+  width: max-content;
+  left: 50%;
+  transform: translateX(-50%);
+  top: auto;
+  bottom: 0;
+  max-width: 100%;
+  overflow: auto;
+}
+.workspace .stage .inspect {
+  left: 0;
+  top: 0;
+  width: min(340px, calc(100% - 60px));
+  max-height: calc(100% - 60px);
+  z-index: 2;
+}
+.workspace .stage .inspect .row {
+  flex-wrap: wrap;
+}
+.workspace .stage .inspect .fam-btn {
+  padding-inline: var(--m);
+}
+.workspace .stage .tools .fam-btn {
+  padding: 0;
+}
+.workspace .previewBar {
+  bottom: auto;
+  top: 0;
+  max-width: 100%;
+  padding: var(--s);
+  border-radius: var(--curve);
+  overflow: auto;
+}
+.workspace article > .schemeSwitcher {
+  top: 46px;
+  left: 0;
+  max-width: calc(100% - 60px);
+}
+.floating,
+.previewBar {
+  background: var(--fam-raised);
+  border: 0;
+  border-radius: var(--curve);
+  box-shadow: var(--shadow);
+}
+.seg .fam-btn[aria-pressed='true'],
+.previewBar .fam-btn[aria-pressed='true'] {
+  background: var(--fam-main);
+  color: var(--fam-on-main);
+}
+.seg .fam-btn,
+.previewBar .fam-btn {
+  padding-inline: var(--l);
+}
+.fam-btn {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.fam-btn.source,
+.chatExample.fam-btn {
+  justify-content: space-between;
+  text-align: left;
+  padding-inline: var(--m);
+}
+.fam-btn.source[aria-pressed='true'],
+.fam-btn.chatExample[aria-pressed='true'] {
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+.fam-btn:focus-visible,
+.fam-nav:focus-visible {
+  outline-offset: -3px;
+}
+.fam-btn:disabled {
+  opacity: 1;
+}
+.fam-input {
+  min-width: 0;
+  max-width: 100%;
+  font-size: inherit;
+}
+.fam-check {
+  min-width: 18px;
+  max-width: 18px;
+  padding: 0;
+}
+.row > .fam-input {
+  width: auto;
+  flex: 1;
+}
+.fam-dialog {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dialogBody {
+  min-width: 0;
+}
+.dialogBody .source {
+  margin: 0;
+  width: 100%;
+}
+.dialogBody a {
+  white-space: normal;
+}
+.fam-btn.primary {
+  white-space: normal;
+}
+.fam-btn.big {
+  padding-left: 0;
+  font-size: var(--fam-text-page);
+}
+.fam-btn .lucide:last-child {
+  flex: none;
+}
+.fam-btn.chatHint {
+  font-size: var(--small);
+  padding: 0 var(--s);
+}
+.chatHead {
+  gap: 0;
+  padding: var(--s) var(--m) var(--s) var(--l);
+}
+.chatHead .fam-btn {
+  padding: 0;
+}
+.chatHead .lucide {
+  flex: none;
+}
+.chatHead strong {
+  margin-inline: var(--m);
+}
+.chatLog {
+  font-size: var(--text);
+}
+.chatIntro {
+  padding: var(--s) 0;
+}
+.chatIntro h2 {
+  font-size: var(--fam-text-title);
+}
+.chatIntro p {
+  color: var(--muted);
+}
+.chatExample {
+  border-radius: 0;
+}
+.chatLog .chatLink {
+  justify-content: flex-start;
+}
+.chatLog .chatEvidence {
+  margin-top: var(--l);
+}
+.chatUser {
+  background: var(--fam-main);
+  color: var(--fam-on-main);
+}
+.chatFoot {
+  padding: 0 var(--l) var(--l);
+  max-height: 65%;
+  overflow: auto;
+}
+.chatFoot form {
+  border: 1px solid var(--fam-line-strong);
+  box-shadow: none;
+  background: var(--paper);
+  padding: var(--s) var(--m);
+  border-radius: var(--radius);
+}
+.chatFoot form:focus-within {
+  outline: 2px solid var(--fam-focus);
+}
+.chatFoot .fam-input {
+  resize: none;
+  min-height: var(--fam-size-control);
+  border: 0;
+  padding: var(--s);
+  background: none;
+}
+.chatFoot .sendChat {
+  margin-left: auto;
+  padding: 0;
+}
+.chatBar small {
+  font-size: 12px;
+}
+.chatDecision {
+  background: var(--fam-tint);
+}
+.fam-btn.chatChip {
+  padding-inline: var(--m);
+  margin: 0;
+  max-width: 100%;
+}
+footer {
+  gap: var(--xl);
+  background: var(--paper);
+  font-size: 12px;
+}
+footer .fam-state {
+  margin: 0;
+  align-items: center;
+}
+footer .fam-state svg {
+  margin: 0;
+}
+footer > span:last-child {
+  margin-left: auto;
+}
+.paper img,
+.fallback img {
+  background: white;
+}
+:where(.analysis, .estimate, .programme, .drawings, .building, .packLibrary) .fam-btn {
+  padding-inline: var(--l);
+}
+:where(.analysis, .estimate, .programme, .drawings, .building, .packLibrary) .fam-btn[data-icon] {
+  padding: 0;
+}
+:is(.estimate, .drawings, .timeline, .analysis) {
+  padding: var(--xl);
+}
+.packHeader {
+  padding: var(--s) var(--xl);
+  gap: var(--m);
+}
+.packName {
+  min-width: 0;
+}
+.packName h1 {
+  font-size: var(--title);
+}
+.packActions {
+  margin-left: auto;
+}
+.packHeader .fam-btn {
+  flex-shrink: 0;
+}
+.studio .building {
+  border-radius: var(--curve);
+  overflow: hidden;
+}
+.studio .buildingView {
+  background: transparent;
+}
+.studio [data-mode='model'] .modelFilters .fam-btn {
+  box-shadow: none;
+}
+.studio [data-mode='model'] .bimCanvas + .row {
+  top: 108px;
+}
+@media (max-width: 1120px) {
+  .workspace,
+  .studio {
+    padding: var(--m);
+    gap: var(--m);
+  }
+  .workspace > aside,
+  .workspace .projectChat:not([hidden]) {
+    width: 288px;
+  }
+  .hint {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  .fam-side {
+    justify-content: space-around;
+  }
+  .fam {
+    --text: var(--fam-text-body);
+  }
+  .studyHead {
+    padding: var(--s) var(--m);
+    min-height: 52px;
+    gap: var(--s);
+  }
+
+  .studyHead .project {
+    font-size: var(--small);
+    gap: 0;
+    padding: 0;
+  }
+  .studyHead .controls {
+    gap: 0;
+  }
+  .workspace,
+  .studio {
+    flex-direction: column;
+    gap: var(--m);
+    padding: var(--m);
+  }
+  .workspace .projectChat:not([hidden]),
+  .studio .projectChat:not([hidden]),
+  main.workspace > aside {
+    width: 100%;
+    order: 2;
+    height: 55%;
+    border-radius: var(--curve);
+  }
+  .workspace:not([data-screen='Model']) > aside {
+    height: 60%;
+  }
+  .workspace .stage .seg {
+    max-width: calc(100% - 64px);
+    left: 0;
+    transform: none;
+    gap: 0;
+  }
+  .workspace .stage .seg .fam-btn {
+    flex: 1;
+    font-size: 13px;
+    padding-inline: var(--m);
+  }
+  .workspace .stage .seg svg {
+    display: none;
+  }
+  .workspace .stage .tools {
+    max-height: calc(100% - 8px);
+    gap: 0;
+    transform: none;
+    top: auto;
+    bottom: 0;
+    padding: var(--s);
+  }
+  .workspace .stage .tools .fam-btn {
+    min-height: var(--fam-size-touch);
+  }
+  .workspace .stage .axes {
+    display: none;
+  }
+  .workspace .previewBar {
+    left: 0;
+    transform: none;
+    max-width: 100%;
+    width: max-content;
+  }
+  .workspace .previewBar .btn {
+    padding: var(--s);
+    flex: none;
+  }
+  .chatFoot {
+    padding: 0 var(--m) var(--m);
+  }
+  .chatHead {
+    padding: 0 var(--m);
+  }
+  .chatFoot .fam-input {
+    min-height: var(--fam-size-touch);
+    max-height: 72px;
+  }
+  .chatFoot form {
+    padding: var(--s) var(--m);
+    margin: 0;
+  }
+  .chatFoot .chatShortcuts {
+    gap: var(--s);
+  }
+  .chatLog {
+    padding: var(--m) var(--l);
+  }
+  .fam-input {
+    font-size: 16px;
+  }
+  footer {
+    min-height: 28px;
+    font-size: 12px;
+    padding: 0 var(--m);
+    gap: var(--s);
+  }
+  footer > span:nth-child(2),
+  footer > span:nth-child(3) {
+    display: none;
+  }
+  footer > span:last-child {
+    font-size: 12px;
+  }
+  .packHeader,
+  .hasStudio .packHeader {
+    padding: var(--s) var(--m);
+    gap: 0;
+  }
+  .packHeader .packName {
+    flex: 1;
+    justify-content: flex-start;
+  }
+  .packName h1 {
+    font-size: var(--small);
+  }
+  .packHeader .packActions .row {
+    gap: var(--s);
+  }
+  .packActions .fam-btn,
+  .packActions a {
+    font-size: var(--small);
+    padding: var(--s);
+    min-height: var(--fam-size-touch);
+  }
+  .packActions {
+    margin: 0;
+  }
+  .studio [data-mode='model'] .buildingView {
+    position: relative;
+    padding: 0;
+  }
+  .studio .building > .results {
+    padding: var(--m);
+  }
+}
+@media (max-width: 370px) {
+  .studyHead .fam-logo {
+    display: none;
+  }
+}
+
+/* Keep the live canvas clear of long toolbars, including at phone widths. */
+.seg .btn,
+.previewBar .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.workspace .inspect {
+  background: var(--fam-raised);
+}
+.officeShell.fam-shell {
+  min-height: 0;
+  height: auto;
+  flex: 1;
+  overflow: hidden;
+}
+@media (min-width: 900px) {
+  .officeShell > .fam-side {
+    height: 100%;
+  }
+}
+.officeShell > .studio.fam-main {
+  height: 100%;
+  min-height: 0;
+  padding: var(--xl);
+}
+.officeShell .buildingView > .bimCanvas {
+  background: transparent;
+}
+.officeShell .building[data-mode='model'] .buildingView {
+  background: transparent;
+  overflow: hidden;
+}
+.officeShell .studio[data-focus] :is(.schemeSwitcher, .modelFilters, .modelTitle, .bimCanvas + .row) {
+  display: none;
+}
+.officeShell .modelTitle:has(.row:empty) .row {
+  display: none;
+}
+.officeShell .studio [data-mode='model'] .modelTitle {
+  max-width: calc(100% - 232px);
+}
+.officeShell .studio [data-mode='model'] .modelTitle:has(.row:not(:empty)) {
+  max-height: 50%;
+  overflow: auto;
+}
+.officeShell .studio [data-mode='model'] .schemeSwitcher {
+  top: 193px;
+}
+.panelControls,
+.packActions {
+  gap: var(--s);
+}
+.panelControls:empty {
+  display: none;
+}
+@media (max-width: 899px) {
+  .workspace .stage:has(.inspect) .seg {
+    display: none;
+  }
+  .workspace .stage .inspect {
+    max-width: 100%;
+    top: 0;
+    left: 0;
+    max-height: calc(100% - 56px);
+    width: 100%;
+  }
+  .workspace article:has(.previewBar) .stage .inspect {
+    top: 60px;
+    max-height: calc(100% - 120px);
+  }
+  .packHeader {
+    flex-wrap: nowrap;
+    flex: none;
+  }
+  .packHeader .packName {
+    gap: var(--s);
+    min-width: 0;
+  }
+
+  .packHeader .packName h1 {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .packHeader .packActions,
+  .panelControls {
+    gap: 0;
+  }
+  .officeShell > .studio.fam-main {
+    padding: var(--m);
+  }
+  .officeShell .studio [data-mode='model'] .modelTitle {
+    max-width: 100%;
+  }
+  .officeShell
+    .studio:not([data-tools])
+    [data-mode='model']
+    :is(.modelTitle, .modelFilters, .bimCanvas + .row) {
+    display: none;
+  }
+  .officeShell .studio[data-tools] [data-mode='model'] .buildingView {
+    overflow: auto;
+  }
+  .officeShell .studio [data-mode='model'] .buildingView > .bimCanvas {
+    min-height: 100px;
+  }
+  .officeShell .building[data-mode='model'] .schemeSwitcher {
+    margin: 0;
+  }
+  .officeShell .building[data-mode='model'] .schemeSwitcher select {
+    max-width: 100%;
+  }
+  .chatHead strong {
+    margin-inline: var(--s);
+  }
+  :is(.studio, .workspace) .projectChat[data-expanded]:not([hidden]) {
+    height: 100%;
+  }
+  :is(.studio, .workspace):has(.projectChat[data-expanded]:not([hidden])) > :is(.building, article) {
+    display: none;
+  }
+  .studyHead .project {
+    overflow: hidden;
+  }
+}
+@media (max-width: 360px) {
+  .hasStudio .packHeader .fam-logo {
+    display: none;
+  }
+  .chatHead strong {
+    font-size: var(--small);
+  }
+}
+.sheetZoom {
+  gap: 0;
+  flex: none;
+}
+@media (max-width: 899px) {
+  .buildingSheets > .row {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .buildingSheets .fam-btn:not([data-icon]) {
+    padding-inline: var(--s);
+    min-width: var(--fam-size-touch);
+  }
+}
+.steps .fam-btn {
+  display: block;
+  white-space: nowrap;
+  flex: none;
+}
+.steps .fam-btn small {
+  display: block;
+}
+.estimate .estimateItem.fam-btn {
+  padding-inline: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--fam-edge);
+  text-underline-offset: 3px;
+}
+.estimate .estimateItem.fam-btn:is(:hover, :focus-visible) {
+  text-decoration-color: currentColor;
+}
+.rateEditor label + .fam-btn {
+  margin-block-start: var(--m);
+}
+.table .fam-btn {
+  white-space: nowrap;
+}
+.chatLog .table .fam-btn {
+  white-space: normal;
+}
+.fam-btn:is(.source, .chatChip, .chatLink) {
+  overflow-wrap: anywhere;
+}
+.drawings > .row {
+  flex-wrap: wrap;
+}
+.drawings > .row > select {
+  min-width: min(240px, 100%);
+}
+.workspace .programme:has(.activityGrid) .activityGrid .table {
+  max-height: none;
+}
+.workspace .programme .stage {
+  min-height: 200px;
+}
+.workspace .programme {
+  overflow: auto;
+}
+.workspace .timeline {
+  flex: none;
+}
+@media (max-width: 899px) {
+  .drawings > .row > select {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .drawings > .row > .row {
+    margin-left: auto;
+  }
+  .workspace .timeline {
+    padding: var(--m);
+  }
+  .workspace .programme .planTools {
+    gap: var(--s);
+    padding: var(--s);
+  }
+  .workspace .programme .planTools .fam-btn {
+    font-size: var(--small);
+    padding-inline: var(--m);
+  }
+  .workspace .programme .planTools > .row {
+    gap: 0;
+  }
+  .workspace .programme .activityGrid {
+    min-height: 230px;
+  }
+  .workspace:has(.projectChat:not([hidden])) .programme .timeline {
+    max-height: none;
+  }
+  .workspace:has(.projectChat:not([hidden])) .drawings > .paper {
+    min-height: 160px;
+  }
+  .estimate .table {
+    border: 0;
+  }
+  .estimate table,
+  .estimate tbody,
+  .estimate tfoot {
+    display: block;
+    width: 100%;
+  }
+  .estimate thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .estimate tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s) var(--m);
+    padding: var(--l);
+    border-bottom: 1px solid var(--line);
+  }
+  .estimate td {
+    padding: 0;
+    border: 0;
+  }
+  .estimate tbody td:first-child {
+    grid-column: 1 / -1;
+    font-size: var(--small);
+    color: var(--muted);
+  }
+  .estimate tbody td:nth-child(2) {
+    grid-column: 1 / 3;
+    min-width: 0;
+  }
+  .estimate tbody td:nth-child(2) button {
+    white-space: normal;
+    text-align: left;
+  }
+  .estimate tbody td:nth-child(3) {
+    grid-column: 1;
+    text-align: left;
+  }
+  .estimate tbody td:nth-child(4) {
+    grid-column: 2;
+    text-align: left;
+  }
+  .estimate tbody td:nth-child(5) {
+    grid-column: 3;
+    color: var(--muted);
+    font-size: var(--small);
+  }
+  .estimate tbody td:nth-child(5)::before {
+    content: 'Rate ';
+  }
+  .estimate tbody td:nth-child(6) {
+    grid-column: 3;
+    grid-row: 2;
+    font-weight: 600;
+  }
+  .estimate tfoot td:last-child {
+    grid-column: 3;
+  }
+}

@@ -1,0 +1,12 @@
+/* Made by scripts/tokens.mjs from pack/tokens. Do not edit. */
+/* Vouch: the only file that differs between apps. */
+:root, [data-app="vouch"] {
+  --fam-accent: #c9620c;
+  --fam-accent-menu: var(--fam-accent);
+}
+[data-theme="dark"], [data-app="vouch"][data-theme="dark"], [data-theme="dark"] [data-app="vouch"] {
+  --fam-accent: #ff9a45;
+}
+@media (prefers-color-scheme: dark) { [data-theme="auto"], [data-app="vouch"][data-theme="auto"], [data-theme="auto"] [data-app="vouch"] {
+  --fam-accent: #ff9a45;
+} }

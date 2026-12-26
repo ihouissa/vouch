@@ -1,0 +1,19 @@
+name: Report a fault
+description: Show what went wrong with a fictional example.
+body:
+  - type: markdown
+    attributes:
+      value: For security issues use private reporting. Do not include real project files or personal details.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Which steps repeat the fault?
+      description: Include your browser, operating system and app version.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what did you see?
+    validations:
+      required: true

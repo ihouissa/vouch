@@ -1,0 +1,534 @@
+.projectChat:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: clamp(328px, 24vw, 428px);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  font-size: var(--fam-text-body);
+  line-height: 1.45;
+}
+.chatHead,
+.chatBar,
+.chatAttribution {
+  display: flex;
+  align-items: center;
+  gap: var(--m);
+}
+.chatHead {
+  padding: var(--m) var(--l) var(--m) var(--xl);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text);
+  gap: var(--s);
+}
+.chatHead strong {
+  margin-inline: var(--s);
+}
+.chatHead .btn {
+  color: var(--muted);
+  padding: var(--s);
+}
+.chatRev {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.chatLog {
+  flex: 1;
+  min-height: 0;
+  padding: var(--xl);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.chatIntro {
+  padding-block: var(--pad) var(--l);
+}
+.chatIntro h2 {
+  font-size: var(--fam-text-title);
+  margin-top: var(--l);
+}
+.chatExamples {
+  margin-top: var(--xl);
+}
+.chatLog .btn,
+.chatLog a {
+  white-space: normal;
+  text-align: left;
+  font-size: var(--text);
+}
+.chatExample {
+  width: 100%;
+  padding: var(--l) 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  justify-content: space-between;
+  gap: var(--xl);
+}
+.chatExample svg {
+  color: var(--muted);
+}
+.chatUser {
+  white-space: pre-wrap;
+  background: var(--action);
+  color: var(--paper);
+  margin: var(--s) 0 var(--l) auto;
+  padding: var(--m) var(--l);
+  max-width: 94%;
+  border-radius: var(--radius);
+}
+.chatUser span {
+  display: block;
+  font-size: var(--small);
+  margin-bottom: var(--s);
+}
+.chatAttribution {
+  font-size: var(--small);
+  color: var(--muted);
+  font-weight: 550;
+  margin-bottom: var(--m);
+}
+.exchange {
+  margin-bottom: var(--xl);
+}
+.chatLog p {
+  color: inherit;
+  margin-block: var(--m) var(--l);
+}
+.chatLog .table {
+  margin: var(--m) 0;
+  max-height: 30vh;
+  overflow: auto;
+}
+.chatLog td,
+.chatLog th {
+  white-space: normal;
+  padding: var(--m);
+}
+.chatLog a,
+.chatLog .chatLink {
+  justify-content: flex-start;
+  color: var(--action);
+  padding: var(--l);
+  margin-block: var(--m);
+  border: 1px solid var(--line);
+}
+.chatLog .row {
+  margin-block: var(--m);
+}
+.chatLog select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--m);
+}
+.chatLog .floorCut {
+  padding: var(--l);
+  background: var(--canvas);
+  border-radius: var(--radius);
+}
+.chatFoot {
+  padding: var(--m) var(--xl) var(--xl);
+}
+.chatFoot .chatHint {
+  color: var(--muted);
+  padding: var(--s);
+  font-size: var(--small);
+}
+.chatFoot .chatChip {
+  background: var(--tint);
+  color: var(--action);
+  white-space: normal;
+  font-size: var(--small);
+  margin: var(--s);
+}
+.chatFoot form {
+  display: block;
+  margin-top: var(--s);
+  box-shadow: var(--shadow);
+  padding: var(--l);
+}
+.chatFoot textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--fam-size-control);
+  max-height: 18vh;
+  field-sizing: content;
+  border: none;
+  outline: none !important;
+  resize: none;
+  font: inherit;
+  color: var(--ink);
+}
+.chatBar {
+  margin-top: var(--s);
+}
+.chatLog .chatDecision {
+  padding: var(--l);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.chatLog .chatDecision .btn {
+  flex: 1;
+}
+@media (max-width: 899px) {
+  .chatIntro h2 {
+    margin-top: 0;
+  }
+  .chatFoot textarea {
+    height: 44px;
+  }
+  .chatBar {
+    margin-top: 0;
+  }
+  .chatLog .table {
+    max-height: none;
+  }
+}
+.closeInspector {
+  float: right;
+  margin-left: var(--m);
+}
+.studio {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+.hasStudio .packHeader {
+  flex: none;
+}
+.studio .building {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+}
+.studio .building > .results {
+  margin: 0;
+  overflow: auto;
+  position: static;
+  border: 0;
+  border-radius: 0;
+  max-height: none;
+  min-height: 0;
+  flex: 1;
+  padding: var(--pad);
+}
+.studio .building:not([data-mode='levels']) > .rateEditor,
+.studio .building[data-mode='levels'] .buildingView {
+  display: none;
+}
+.studio .building[data-mode='model'] > .buildingView {
+  display: flex;
+  flex-direction: column;
+  padding: var(--l) var(--xl);
+  background: var(--canvas);
+}
+.studio
+  .building[data-mode='model']
+  .buildingView
+  > :not(.modelTitle, .modelFilters, .bimCanvas, .bimCanvas + .row, [role='alert']) {
+  display: none;
+}
+.studio .building[data-mode='model'] .buildingView > .bimCanvas {
+  flex: 1;
+  margin: 0;
+  min-height: 130px;
+  height: auto;
+}
+.studio [data-mode='model'] .modelTitle h2 {
+  font-size: var(--text);
+}
+.studio [data-mode='model'] .buildingView > .row {
+  margin: 0;
+  gap: var(--s);
+}
+.studio .modelTitle .row {
+  margin: 0;
+}
+.studio .modelFilters {
+  justify-content: flex-start;
+}
+.studio .modelFilters .btn {
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.studio .modelFilters .btn[aria-pressed='true'] {
+  background: var(--tint);
+}
+.studio [data-mode='model'] .modelTitle {
+  min-height: 36px;
+}
+@media (max-width: 830px) {
+  .hasStudio .packHeader {
+    padding: var(--s) var(--m);
+    gap: 0;
+  }
+  .hasStudio .packHeader .row {
+    gap: var(--s);
+  }
+  .hasStudio .packHeader h1 {
+    font-size: var(--text);
+  }
+  .hasStudio .packHeader .btn,
+  .hasStudio .packHeader a,
+  .studio [data-mode='model'] .buildingView .btn {
+    font-size: var(--small);
+    padding: var(--s);
+  }
+  .studio .building[data-mode='model'] > .buildingView {
+    padding: var(--s) var(--m);
+    position: relative;
+  }
+  .studio [data-mode='model'] .modelTitle {
+    min-height: 26px;
+  }
+  .studio [data-mode='model'] .bimCanvas + .row small {
+    display: none;
+  }
+  .studio [data-mode='model'] .modelTitle h2 {
+    font-size: var(--small);
+  }
+  .studio [data-mode='model'] .modelTitle .row {
+    gap: var(--s);
+  }
+  .studio .building > .results {
+    padding: var(--l);
+  }
+}
+.studio .building[data-mode='drawings'] .buildingView {
+  display: none;
+}
+.buildingSheets {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: var(--m);
+}
+.buildingSheets > .row {
+  justify-content: center;
+  margin: 0 0 var(--m);
+}
+.sheetScroll {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  background: var(--canvas);
+}
+.sheetScroll img {
+  display: block;
+  max-width: none;
+}
+.schemeSwitcher {
+  margin-left: auto;
+  min-width: 0;
+}
+.building:not([data-mode='model']) .schemeSwitcher {
+  display: none;
+}
+.schemeSwitcher:empty {
+  display: none;
+}
+.schemeSwitcher select {
+  max-width: 100%;
+  padding: var(--m);
+  background: var(--tint);
+  color: var(--action);
+  border-radius: var(--radius);
+}
+.schemeTable .btn {
+  padding: var(--s);
+  color: var(--action);
+}
+.schemeTable td,
+.schemeTable th {
+  font-size: var(--small);
+  padding: var(--s);
+}
+.schemeTable td:nth-child(2),
+.schemeTable td:last-child {
+  white-space: nowrap;
+}
+.schemeTable td.notice {
+  white-space: normal;
+}
+.chatLog details {
+  margin: var(--m) 0;
+}
+.chatLog .chatLink {
+  width: 100%;
+}
+@media (max-width: 1050px) {
+  .schemeSwitcher {
+    margin-left: 0;
+  }
+  .schemeSwitcher select {
+    padding: var(--s);
+    font-size: var(--small);
+  }
+}
+@media (max-width: 830px) {
+  .buildingSheets > .row {
+    font-size: var(--small);
+    gap: var(--s);
+  }
+  .buildingSheets .btn,
+  .buildingSheets a {
+    padding: var(--s);
+  }
+
+  .studio:has(.projectChat:not([hidden])) [data-mode='model'] .modelTitle[data-old='false'] .row {
+    display: none;
+  }
+}
+.chatAttachments,
+.chatShortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s);
+}
+.chatAttachments {
+  max-height: 10vh;
+  overflow: auto;
+}
+.chatAttachments .chatChip {
+  margin: 0;
+  padding: var(--s) var(--m);
+}
+.chatUser {
+  width: fit-content;
+}
+.chatUser details {
+  color: inherit;
+  margin-top: 0;
+  border: 0;
+  padding: 0;
+}
+.chatUser summary {
+  color: inherit;
+}
+@media (min-width: 971px) {
+  header:has(+ main .projectChat),
+  .hasStudio .packHeader {
+    min-height: 44px;
+    padding: var(--s) var(--xl);
+  }
+  .studio .building[data-mode='model'] {
+    position: relative;
+  }
+  .studio [data-mode='model'] .schemeSwitcher {
+    position: absolute;
+    z-index: 1;
+    top: 210px;
+    right: var(--xl);
+    max-width: 230px;
+  }
+  .studio .building[data-mode='model'] > .buildingView {
+    position: relative;
+    padding: 0;
+  }
+  .studio [data-mode='model'] .buildingView .bimCanvas {
+    min-height: 0;
+    flex: 1;
+  }
+  .studio [data-mode='model'] .modelTitle,
+  .studio [data-mode='model'] .modelFilters,
+  .studio [data-mode='model'] .bimCanvas + .row {
+    position: absolute;
+    z-index: 1;
+    padding: var(--s);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .studio [data-mode='model'] .modelTitle {
+    top: var(--xl);
+    left: var(--xl);
+    padding-inline: var(--l);
+  }
+  .studio [data-mode='model'] .modelFilters {
+    top: var(--xl);
+    right: var(--xl);
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .studio [data-mode='model'] .modelFilters .btn {
+    box-shadow: none;
+    font-size: var(--small);
+  }
+  .studio [data-mode='model'] .bimCanvas + .row {
+    right: var(--xl);
+    top: 115px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .studio [data-mode='model'] .bimCanvas + .row .btn {
+    font-size: var(--small);
+  }
+  .studio [data-mode='model'] .bimCanvas + .row small {
+    display: none;
+  }
+  .studio:has(.projectChat:not([hidden])) [data-mode='model'] .modelTitle[data-old='false'] .row {
+    display: none;
+  }
+  .studio:has(.projectChat[hidden]) [data-mode='model'] .modelTitle {
+    max-width: calc(100% - 220px);
+  }
+}
+@media (max-width: 830px) {
+  .studio [data-mode='model'] .modelTitle .row {
+    margin-left: auto;
+  }
+  .studio .building[data-mode='model'] .buildingView > .bimCanvas {
+    min-height: 60px;
+  }
+}
+article > .schemeSwitcher {
+  position: absolute;
+  top: var(--pad);
+  right: var(--pad);
+  max-width: min(40%, 280px);
+  z-index: 1;
+}
+@media (max-width: 1100px) {
+  article > .schemeSwitcher {
+    top: 64px;
+    left: var(--l);
+    max-width: 65%;
+  }
+  article:has(.inspect) > .schemeSwitcher {
+    display: none;
+  }
+}
+.chatEvidence {
+  padding-block: var(--l);
+  border-top: 1px solid var(--line);
+}
+.chatEvidence small {
+  color: var(--muted);
+}
+.chatEvidence .chatLink {
+  display: flex;
+}
+.chatEvidence .rateEditor input {
+  min-width: 0;
+  width: 100%;
+}
+.chatAttachments .row {
+  max-width: 100%;
+}
+.chatAttachments .chatChip {
+  white-space: normal;
+  word-break: break-word;
+}

@@ -1,0 +1,393 @@
+// Route explicit requests to the existing project tools. Never interpret drawing text as a command.
+export const clean = (text) =>
+  text
+    .toLowerCase()
+    .trim()
+    .replace(/[?.!]+$/, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^(?:please |can you |could you )+/, '')
+    .replace(/^show me /, 'show ')
+export const amount = (n) =>
+  n == null
+    ? 'Unpriced'
+    : 'NZD ' + n.toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const decimal = (n) => Number(n.toFixed(6)).toLocaleString('en-NZ', { maximumFractionDigits: 6 })
+const quantity = (key, n) =>
+  decimal(n) + ' ' + key.split('_').at(-1).replace('m3', 'm³').replace('m2', 'm²')
+export function warehouseReply(study, text, selected, prior) {
+  const q = clean(text)
+  const { model, bill, programme } = study
+  const totals = model?.totals
+  const targets = {
+    'show the model': 'Model',
+    'show model': 'Model',
+    'show the drawings': 'Drawings',
+    'show drawings': 'Drawings',
+    'show the estimate': 'Estimate',
+    'show the programme': 'Programme',
+    'open analysis': 'Analysis',
+    'show the plans': 'Drawings',
+    'show plans': 'Drawings',
+    'show estimate': 'Estimate',
+    'show programme': 'Programme',
+  }
+  if (!model && targets[q] !== 'Drawings')
+    throw new Error('Review the missing or conflicting drawing details first.')
+  if (Object.hasOwn(targets, q)) return { view: targets[q], summary: 'Opened ' + targets[q] + '.' }
+  if (
+    /^(?:export|download|generate|create|give me) (?:the )?(?:deliverables|drawings|plans|review package|estimate|workbook|programme|files|pdf|quantity workbook)$/.test(
+      q,
+    )
+  )
+    return {
+      summary: 'These draft files use the saved model and its study inputs.',
+      files: ['drawings.pdf', 'soq.xlsx', 'project.xml', 'activities.xer', 'review.zip'],
+    }
+  if (
+    /^(?:what (?:is|are) |show |list )?(?:the )?(?:floor area|slab area|slab volume|quantities|dimensions|model summary|building dimensions|roof area|roof pitch|steel weight|wall area)$/.test(
+      q,
+    )
+  ) {
+    const p = model.params
+    const scopes = {
+      'slab volume': 'slab_m3',
+      'steel weight': 'frame_kg',
+      'roof area': 'roof_m2',
+      'wall area': 'wall_m2',
+    }
+    const metric = Object.entries(scopes).find(([name]) => q.endsWith(name))?.[1]
+    if (metric && totals[metric] == null) throw new Error('That quantity is missing from this model.')
+    return {
+      metrics: metric ? [metric] : undefined,
+      summary: 'The warehouse measures ' + decimal(p.length) + ' × ' + decimal(p.width) + ' m.',
+      rows: [
+        ['Roof pitch', p.pitch == null ? 'Unknown' : decimal(p.pitch) + '°'],
+        ...Object.entries({
+          slab_m2: 'Floor area',
+          slab_m3: 'Slab concrete',
+          pads_m3: 'Pad concrete',
+          roof_m2: 'Roof cover',
+          wall_m2: 'External walls',
+          frame_kg: 'Frame steel',
+        })
+          .filter(([key]) => totals[key] != null)
+          .map(([key, label]) => [label, quantity(key, totals[key])]),
+      ],
+      sources: ['length', 'width', 'thickness', 'pitch'],
+    }
+  }
+  if (
+    /^(how much|show|calculate|what is the volume of) (?:the )?(?:slab |pad )?concrete(?: is (?:there|in the slabs?|in the pads|needed)| do (?:i|we) need| volume| quantities)?$/.test(
+      q,
+    )
+  ) {
+    const keys = ['slab_m3', 'pads_m3'].filter(
+      (k) =>
+        totals[k] != null &&
+        (!q.includes('slab') || k === 'slab_m3') &&
+        (!q.includes('pad') || k === 'pads_m3'),
+    )
+    if (!keys.length) throw new Error('No matching concrete quantities on this revision.')
+    return {
+      summary: decimal(keys.reduce((sum, k) => sum + totals[k], 0)) + ' m³ of modelled concrete.',
+      metrics: keys,
+      rows: keys.map((k) => [k === 'slab_m3' ? 'Floor slab' : 'Pads', quantity(k, totals[k])]),
+      sources: keys.flatMap((k) =>
+        k === 'slab_m3' ? ['length', 'width', 'thickness'] : ['pad_width', 'pad_length', 'pad_depth'],
+      ),
+    }
+  }
+  if (
+    /^(?:what is this(?: part)?(?: made of)?|describe (?:this|the selection|this part)|where did this come from|show sources for this)$/.test(
+      q,
+    )
+  ) {
+    const e = model.elements.find((e) => e.id === selected)
+    if (!e) throw new Error('Select a part in the model first.')
+    return {
+      part: e.id,
+      summary: e.id + ' · ' + e.type + ' · ' + e.material,
+      rows: [
+        ['Size', e.size.map(decimal).join(' × ') + ' m'],
+        ...Object.entries(e.quantities).map(([k, n]) => [
+          k.split('_').slice(0, -1).join(' '),
+          quantity(k, n),
+        ]),
+      ],
+      sources: e.sources,
+    }
+  }
+  if (
+    /^(?:how much (?:does|will|would) (?:this|that|it|the warehouse|the project) cost|what (?:does|will|would) (?:that|this|it) cost|what is the (?:cost|estimate|price|total cost)|break down the costs|show costs|price (?:that|it))$/.test(
+      q,
+    )
+  ) {
+    const follow = /\b(that|this|it)\b/.test(q)
+    const metrics = follow && !(q.includes('this') && selected) && prior?.metrics
+    const part = follow && !metrics && (q.includes('this') ? selected : prior?.part || selected)
+    if (follow && prior?.alternatives && !part)
+      throw new Error('Choose an option to review its cost first.')
+    if (follow && q.includes('that') && !metrics && !part)
+      throw new Error('Ask about concrete or select a model part first.')
+    const rows = bill.rows.filter((r) =>
+      part ? r.parts.some((p) => p.id === part) : !metrics || metrics.includes(r.metric),
+    )
+    if (!rows.length || (metrics && rows.length !== metrics.length))
+      throw new Error('No matching estimate lines for all the requested quantities.')
+    if (part)
+      return {
+        part,
+        summary: 'Whole estimate lines containing ' + part + '. Costs may include other parts.',
+        rows: rows.map((r) => [r.label, amount(r.cost)]),
+        note: bill.scope,
+        files: ['soq.xlsx'],
+      }
+    const unpriced = rows.filter((r) => r.cost == null).length
+    const cents = rows.reduce((n, r) => n + Math.round((r.cost || 0) * 100), 0)
+    if (unpriced === rows.length)
+      return { summary: 'All matching lines are unpriced.', metrics: metrics || undefined }
+    return {
+      summary:
+        (metrics ? 'For those quantities' : 'For the measured work') +
+        ', the priced subtotal is ' +
+        amount(cents / 100) +
+        '.' +
+        (unpriced ? ' ' + unpriced + ' unpriced.' : ''),
+      rows: rows.map((r) => [r.label, amount(r.cost)]),
+      metrics: metrics || undefined,
+      note: (bill.basis || 'Sample rates') + ' · ' + bill.scope,
+      files: ['soq.xlsx'],
+    }
+  }
+  if (
+    /^(?:show |what is )?(?:the )?(?:construction sequence|schedule|programme|finish date)$|^when (?:does|will) (?:the project|the warehouse|it) finish$/.test(
+      q,
+    )
+  ) {
+    const tasks = programme.tasks
+    return {
+      summary: programme.dated
+        ? 'Planned finish ' +
+          tasks
+            .map((t) => t.end)
+            .sort()
+            .at(-1) +
+          '.'
+        : 'No calendar has been supplied.',
+      rows: tasks.map((t) => [t.title, programme.dated ? t.start + ' – ' + t.end : t.id]),
+      note: programme.warning,
+      files: programme.dated ? ['project.xml', 'activities.xer'] : [],
+    }
+  }
+  if (/^(?:add|change|set|increase|decrease|reduce|raise|lower) |^(?:undo|redo)$/.test(q))
+    return { edit: q }
+  throw new Error(
+    'I can check dimensions, quantities, costs and dates, or preview an edit. Try “Add another bay” or “How much concrete do we need?”',
+  )
+}
+
+export const buildRequest = (message) =>
+  /^(?:(?:build|create)(?: me)? (?:a |the )?(?:new )?(?:warehouse )?(?:model|study)(?: from (?:these|the|my|attached) (?:drawings|plans|pdfs|files))?|(?:model|import|read) (?:these|the|my|attached) (?:drawings|plans|pdfs|files))$/.test(
+    clean(message),
+  )
+
+export function lastReply(thread, rev) {
+  const last = thread.at(-1)
+  return last?.rev === rev ? last.reply : null
+}
+
+export function comparison(thread, rev) {
+  return thread.findLast((t) => t.rev === rev && t.reply?.alternatives)?.reply.alternatives
+}
+export function optionIndex(q) {
+  const match = q.match(
+    /^(?:preview|use|show|switch to|choose|go with|try) (?:the )?(?:option |alternative |scheme )?([1-9]|[a-i])$/,
+  )
+  if (!match) return null
+  return /[a-i]/.test(match[1]) ? match[1].charCodeAt(0) - 97 : Number(match[1]) - 1
+}
+export function buildingPrice(q, part, prior) {
+  if (
+    !/^(?:how much (?:does|will|would) (?:the (?:project|building)|it|that|this|this part) cost|what (?:does|will|would) (?:that|this|it|this part) cost|show (?:the )?(?:estimate|costs)|what is the (?:cost|price|estimate|total cost)|price (?:it|that|this))$/.test(
+      q,
+    )
+  )
+    return null
+  if (/\b(this|that|it)\b/.test(q)) {
+    if (part && /\bthis\b/.test(q)) return 'cost of this part'
+    if (q.includes('this part')) throw new Error('Select a model part first.')
+    if (prior?.quantity) return 'cost of ' + prior.quantity
+    if (prior?.alternatives) throw new Error('Choose an option to check its cost and finish date.')
+    if (part) return 'cost of this part'
+    if (prior?.parts?.length === 1) return 'cost of ' + prior.parts[0]
+    if (q.includes('that') || prior?.parts?.length)
+      throw new Error('Ask about a quantity or select a part before asking for its cost.')
+  }
+  return 'priced subtotal'
+}
+
+export function warehouseEdits(q) {
+  if (!q.startsWith('compare ')) return null
+  const list = q.slice(8)
+  const dimensions = list.match(
+    /^(?:the )?(slab thickness|slab length|slab width|pad width|pad length|pad depth|roof pitch|pitch) (?:at|of) (.+?) ?(degrees|°|mm|cm|m)$/,
+  )
+  let edits
+  if (dimensions) {
+    const sizes = dimensions[2].split(/, ?(?:and )?| and | or | vs /)
+    if (sizes.some((s) => !/^\d+(?:\.\d+)?$/.test(s)))
+      throw new Error('Supply numbers followed by a common unit.')
+    edits = sizes.map(
+      (v) =>
+        'Set ' + dimensions[1] + ' to ' + v + ' ' + (dimensions[3] === '°' ? 'degrees' : dimensions[3]),
+    )
+  } else edits = list.split(/ *; *| vs\.? | versus /)
+  if (edits.length < 2 || edits.length > 3 || edits.some((e) => !e))
+    throw new Error('Compare two or three options. Try “Compare slab thickness at 160, 175 and 200 mm”.')
+  return edits
+}
+
+export function rankOptions(q, choices) {
+  const rank = q.match(
+    /^(?:which (?:one |option |scheme )?(?:is |finishes )?(?:the )?|show (?:me )?the )(cheapest|least expensive|fastest|earliest|quickest)(?: option| scheme)?$/,
+  )
+  if (!rank) return null
+  if (!choices?.length) throw new Error('Compare designs on this revision first.')
+  const price = ['cheapest', 'least expensive'].includes(rank[1])
+  const rows = choices.map((c, i) => ({
+    id: c.name || i + 1,
+    value: price ? (c.delta == null ? null : (c.subtotal ?? c.total)) : c.finish,
+  }))
+  if (rows.some((r) => r.value == null))
+    throw new Error(
+      price
+        ? 'Some options have incomplete prices. Check the rates before ranking them.'
+        : 'Each option needs a calculated finish date.',
+    )
+  const best = rows.reduce((a, b) => (a.value < b.value ? a : b))
+  const winners = rows.filter((row) => row.value === best.value).map((row) => row.id)
+  return {
+    summary:
+      (price ? 'Lowest priced subtotal' : 'Earliest planned finish') +
+      ' · ' +
+      (price ? amount(best.value) : best.value) +
+      '. ' +
+      (winners.length === 1 ? 'Option ' : 'Tied options ') +
+      winners.join(', ') +
+      '.',
+    basis: 'Compared the alternatives only. Preview an option to review it before saving.',
+  }
+}
+
+export function buildingView(q, rows) {
+  if (q === 'show all levels' || q === 'show the whole building')
+    return {
+      single: false,
+      cut: false,
+      summary: 'Showing every level, including the roof and ceilings.',
+    }
+  if (/^(show|hide) (?:the )?roof(?: and ceilings)?$/.test(q)) {
+    const cut = q.startsWith('hide')
+    return { cut, summary: cut ? 'Hid the roof and ceilings.' : 'Restored the roof and ceilings.' }
+  }
+  const level = q.match(/^show (?:only (.+)|(.+) only|(l\d+|level \d+))$/)
+  if (!level) return null
+  const name = level[1] || level[2] || level[3]
+  const matches = rows.filter((r) =>
+    [r.name.toLowerCase(), r.id.toLowerCase(), 'level ' + r.id.slice(1)].includes(name),
+  )
+  if (matches.length !== 1) throw new Error('Use a unique level name or ID.')
+  const row = matches[0]
+  return {
+    level: Number(row.id.slice(1)),
+    single: true,
+    summary: 'Showing ' + row.id + ' · ' + row.name + ' only.',
+  }
+}
+
+export function buildingChange(q, rows, part, type, prior) {
+  const target = prior?.clarifySlab
+  if (target) {
+    const name = q.replace(/^(?:on |use )/, '')
+    const matches = rows.filter((r) =>
+      [r.name.toLowerCase(), r.id.toLowerCase(), 'level ' + r.id.slice(1)].includes(name),
+    )
+    if (matches.length > 1) throw new Error('Use the level ID to choose between duplicate names.')
+    if (matches.length === 1) return 'set slab thickness on ' + matches[0].id + ' to ' + target
+  }
+  const text = q.replace(/^what if (?:we |i )?(?:set|make|made|change) /, 'make ')
+  if (!/^(?:set|increase|decrease|reduce|change|make) /.test(text)) return null
+  const explicit = text
+    .replace(/^(change|make) /, 'set ')
+    .replace(/^set (.+?)(?<! to) (\d[.\d]* ?(?:m|cm|mm))(?: thick)?$/, 'set $1 to $2')
+  const slab = explicit.match(
+    /^(?:set (?:the |this )?slab(?: thickness)? to (\d[.\d]* ?(?:m|cm|mm))(?: thick)?)$/,
+  )
+  if (slab) {
+    if (explicit.includes('this slab') && type !== 'slab') throw new Error('Select a slab first.')
+    const level = type === 'slab' && rows.find((r) => r.ids.includes(part))
+    if (!level)
+      return {
+        summary: 'Which level should have the ' + slab[1] + ' slab?',
+        clarifySlab: slab[1],
+        levels: rows.map((r) => ({ id: r.id, name: r.name })),
+      }
+    return 'set slab thickness on ' + level.id + ' to ' + slab[1]
+  }
+  return explicit.replace(
+    /^(set|increase|reduce|decrease) (?:this|the selected) (door|window) /,
+    '$1 selected $2 ',
+  )
+}
+
+// Keep evidence lookups separate from edit, export and navigation commands.
+export function evidenceQuestion(text, prior) {
+  const q = clean(text)
+  if (
+    prior?.matches &&
+    /^(?:does (?:that|it|this) match(?: the (?:model|drawings))?|do they agree|which (?:one )?matches(?: the model)?|where did (?:that|it) come from|show (?:me )?the sources)$/.test(
+      q,
+    )
+  )
+    return prior.question
+  if (/^(?:find|search|look for|check the documents|check the files)\b/.test(q)) return q
+  if (
+    /^(?:what|how|does|do|where|which|is|are|tell me|show)\b/.test(q) &&
+    /\b(?:files?|documents?|specs?|specifications?|tender|pack|notes?|drawings?|plans?)\b/.test(q) &&
+    !/^show (?:the )?(?:drawings|plans|drawing \S+)$/.test(q)
+  )
+    return q
+  if (
+    /^(?:what|how|is|does|and)\b/.test(q) &&
+    /\b(?:how thick|thickness|pitch|slope|eaves height|concrete grade|concrete strength|pad depth|bay spacing|slab length|slab width)\b/.test(
+      q,
+    )
+  )
+    return q
+  if (
+    prior?.matches &&
+    /^(?:what about|how about|and) /.test(q) &&
+    !/\b(?:cost|price|dates|programme|concrete|volume)\b/.test(q)
+  )
+    return q.replace(/^(?:what about|how about|and) /, '')
+  return null
+}
+
+export function sourceDecision(message, prior) {
+  if (!prior?.matches?.length) return null
+  const match = message.match(/^(?:use|try|preview) (?:the )?(.+?) because (.+)$/i)
+  if (!match) return null
+  const [, target, reason] = match
+  const name = target.toLowerCase()
+  const candidates = prior.matches.filter((hit) => {
+    if (!hit.canPreview) return false
+    if (name === hit.name.toLowerCase()) return true
+    if (name === 'spreadsheet value') return /\.(xlsx|csv)$/i.test(hit.name)
+    const mm = name.match(/^(\d+(?:\.\d+)?)\s*mm$/)
+    return mm && prior.field === 'thickness' && Math.abs(hit.value * 1000 - Number(mm[1])) < 1e-8
+  })
+  if (candidates.length !== 1 || prior.count > prior.matches.length)
+    throw new Error('Choose one source in the reply and enter the reason there.')
+  const [hit] = candidates
+  return { file: hit.hash, index: hit.index, reason }
+}

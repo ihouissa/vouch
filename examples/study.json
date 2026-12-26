@@ -1,0 +1,29 @@
+{
+  "basis": "Original hypothetical inputs for software tests. Not supplier quotations or site instructions.",
+  "currency": "NZD",
+  "rates": {
+    "pads_m3": {"unit":"m3","material":205,"waste":0.06,"labour_h":1.2,"labour_rate":50,"plant_h":0.3,"plant_rate":90},
+    "slab_edge_form_m2": {"unit":"m2","material":30,"labour_h":0.6,"labour_rate":50},
+    "slab_m3": {"unit":"m3","material":200,"waste":0.05,"labour_h":0.8,"labour_rate":50,"plant_h":0.1,"plant_rate":100},
+    "frame_kg": {"unit":"kg","material":4,"waste":0.03,"labour_h":0.008,"labour_rate":50},
+    "plates_kg": {"unit":"kg","material":6},
+    "bolts_each": {"unit":"each","material":12},
+    "roof_m2": {"unit":"m2","material":32,"waste":0.08,"labour_h":0.2,"labour_rate":50},
+    "wall_m2": {"unit":"m2","material":29,"waste":0.1,"labour_h":0.3,"labour_rate":50}
+  },
+  "programme": {
+    "start": "2027-02-15",
+    "workdays": [0,1,2,3,4],
+    "holidays": ["2027-02-19"],
+    "crew_holidays": {"Roofers":["2027-03-08"]},
+    "resources": {
+      "foundations": {"crew":"Groundworks","per_day":4},
+      "anchors": {"crew":"Groundworks","per_day":24},
+      "floor": {"crew":"Groundworks","per_day":45},
+      "plates": {"crew":"Erectors","per_day":6},
+      "frame": {"crew":"Erectors","per_day":2000},
+      "roof": {"crew":"Roofers","per_day":125},
+      "walls": {"crew":"Cladders","per_day":120}
+    }
+  }
+}
