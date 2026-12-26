@@ -14,6 +14,8 @@
   <img alt="licence: MIT" src="https://img.shields.io/badge/licence-MIT-c9620c?style=flat-square">
 </p>
 
+<p align="center"><a href="https://github.com/ihouissa/all-hands-build"><img src="docs/brand/allhandsbuild.svg" width="18" height="18" align="center" alt=""></a> Part of <a href="https://github.com/ihouissa/all-hands-build"><b>All Hands Build</b></a>: open-source construction software, built together.</p>
+
 <p align="center"><a href="#a-tour">A tour</a> · <a href="#start-it">Start it</a> · <a href="#build-it-with-us">Build it with us</a> · <a href="#limits">Limits</a> · <a href="#how-it-works">How it works</a></p>
 
 <p align="center"><img src="docs/images/preview.png" alt="A warehouse with a proposed extra bay in green, the chat, and the changes in cost and quantity"></p>
@@ -94,9 +96,9 @@ Keep this app on your own computer. It has no user accounts or production access
 
 Vouch checks drawing labels and dimensions, creates a model and calculates the outputs from a saved revision. A preview only becomes a revision when you approve it. [See the steps](docs/how-it-works.md).
 
-## The family
+## All Hands Build
 
-Five open-source apps for people who build things. They share one look, and each works alone.
+[All Hands Build](https://github.com/ihouissa/all-hands-build) is a family of five open-source apps for people who build things. They share one look, and each works alone.
 
 <table>
   <tr>
