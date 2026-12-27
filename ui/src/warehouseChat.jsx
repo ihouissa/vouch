@@ -5,6 +5,7 @@ import {
   clean,
   evidenceQuestion,
   sourceDecision,
+  measured,
   warehouseReply,
   buildRequest,
   lastReply,
@@ -181,9 +182,10 @@ export function WarehouseChat({
     if (pending && !option) {
       if (
         after.model &&
-        /^(?:show (?:the )?(?:drawings|plans|estimate|programme)|how much (?:slab |pad )?concrete(?: do we need| is in the slabs?)?|show quantities)$/.test(
-          q,
-        )
+        (measured(q) ||
+          /^(?:show (?:the )?(?:drawings|plans|estimate|programme)|how much (?:slab |pad )?concrete(?: do we need| is in the slabs?)?|show quantities)$/.test(
+            q,
+          ))
       ) {
         const reply = warehouseReply(after, q, null, null)
         if (reply.view) switchTab(reply.view)

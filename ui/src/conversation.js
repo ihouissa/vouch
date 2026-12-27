@@ -12,8 +12,83 @@ export const amount = (n) =>
     ? 'Unpriced'
     : 'NZD ' + n.toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const decimal = (n) => Number(n.toFixed(6)).toLocaleString('en-NZ', { maximumFractionDigits: 6 })
+// Three decimals, as in the estimate. Keep more for the small quantities of a single part.
 const quantity = (key, n) =>
-  decimal(n) + ' ' + key.split('_').at(-1).replace('m3', 'm³').replace('m2', 'm²')
+  (Math.abs(n) < 1 ? decimal(n) : n.toLocaleString('en-NZ', { maximumFractionDigits: 3 })) +
+  ' ' +
+  key.split('_').at(-1).replace('m3', 'm³').replace('m2', 'm²')
+
+const labels = {
+  slab_m2: 'Floor area',
+  slab_m3: 'Slab concrete',
+  pads_m3: 'Pad concrete',
+  roof_m2: 'Roof cover',
+  wall_m2: 'External walls',
+  frame_kg: 'Frame steel',
+  plates_kg: 'Base plates, gross',
+}
+const steel = {
+  keys: ['frame_kg', 'plates_kg'],
+  of: 'modelled steel',
+  sources: ['mass_per_m', 'height', 'bay', 'plate_thickness'],
+  note: 'Frames and base plates only. Anchors, purlins and connections are not included.',
+}
+const frame = {
+  keys: ['frame_kg'],
+  of: 'frame steel',
+  sources: ['mass_per_m', 'height', 'bay'],
+  note: 'Columns and rafters only.',
+}
+const roof = { keys: ['roof_m2'], of: 'roof cover', sources: ['length', 'width', 'pitch', 'overhang'] }
+const walls = {
+  keys: ['wall_m2'],
+  of: 'external walls',
+  sources: ['length', 'width', 'height'],
+  note: 'Openings are taken off.',
+}
+const floor = { keys: ['slab_m2'], of: 'floor', sources: ['length', 'width'] }
+// Clear on their own: “steel weight”, “what is the roof area”.
+const measures = {
+  'steel weight': steel,
+  'frame weight': frame,
+  'frame steel weight': frame,
+  'portal steel weight': frame,
+  'roof area': roof,
+  'wall area': walls,
+  'external wall area': walls,
+  'floor area': floor,
+  'slab area': floor,
+  'slab volume': { keys: ['slab_m3'], of: 'slab concrete', sources: ['length', 'width', 'thickness'] },
+}
+// Clear only after “how much”. “Show cladding” is a view of the model.
+const materials = {
+  steel,
+  steelwork: steel,
+  'structural steel': steel,
+  'frame steel': frame,
+  'portal steel': frame,
+  roofing: roof,
+  'roof cover': roof,
+  'roof cladding': roof,
+  'wall cladding': walls,
+  cladding: {
+    keys: ['roof_m2', 'wall_m2'],
+    of: 'roof cover and external walls',
+    sources: ['length', 'width', 'height', 'pitch'],
+    note: 'Openings in the walls are taken off.',
+  },
+}
+
+export function measured(q) {
+  const subject = q.replace(/ (?:(?:is|are) (?:there|needed)|do (?:i|we) need)$/, '')
+  const material = subject.match(/^(?:how much|calculate) (?:the )?(.+)$/)?.[1]
+  if (Object.hasOwn(materials, material)) return materials[material]
+  const name = subject
+    .replace(/^(?:what (?:is|are)|how much|calculate|show|list) /, '')
+    .replace(/^the /, '')
+  return Object.hasOwn(measures, name) ? measures[name] : null
+}
+
 export function warehouseReply(study, text, selected, prior) {
   const q = clean(text)
   const { model, bill, programme } = study
@@ -43,33 +118,30 @@ export function warehouseReply(study, text, selected, prior) {
       summary: 'These draft files use the saved model and its study inputs.',
       files: ['drawings.pdf', 'soq.xlsx', 'project.xml', 'activities.xer', 'review.zip'],
     }
+  const ask = measured(q)
+  if (ask) {
+    const { keys, of, sources, note } = ask
+    if (keys.some((k) => totals[k] == null))
+      throw new Error('That quantity is missing from this model.')
+    return {
+      summary: quantity(keys[0], keys.reduce((sum, k) => sum + totals[k], 0)) + ' of ' + of + '.',
+      metrics: keys,
+      rows: keys.map((k) => [labels[k], quantity(k, totals[k])]),
+      note,
+      sources,
+    }
+  }
   if (
-    /^(?:what (?:is|are) |show |list )?(?:the )?(?:floor area|slab area|slab volume|quantities|dimensions|model summary|building dimensions|roof area|roof pitch|steel weight|wall area)$/.test(
+    /^(?:what (?:is|are) |show |list )?(?:the )?(?:quantities|dimensions|model summary|building dimensions|roof pitch)$/.test(
       q,
     )
   ) {
     const p = model.params
-    const scopes = {
-      'slab volume': 'slab_m3',
-      'steel weight': 'frame_kg',
-      'roof area': 'roof_m2',
-      'wall area': 'wall_m2',
-    }
-    const metric = Object.entries(scopes).find(([name]) => q.endsWith(name))?.[1]
-    if (metric && totals[metric] == null) throw new Error('That quantity is missing from this model.')
     return {
-      metrics: metric ? [metric] : undefined,
       summary: 'The warehouse measures ' + decimal(p.length) + ' × ' + decimal(p.width) + ' m.',
       rows: [
         ['Roof pitch', p.pitch == null ? 'Unknown' : decimal(p.pitch) + '°'],
-        ...Object.entries({
-          slab_m2: 'Floor area',
-          slab_m3: 'Slab concrete',
-          pads_m3: 'Pad concrete',
-          roof_m2: 'Roof cover',
-          wall_m2: 'External walls',
-          frame_kg: 'Frame steel',
-        })
+        ...Object.entries(labels)
           .filter(([key]) => totals[key] != null)
           .map(([key, label]) => [label, quantity(key, totals[key])]),
       ],

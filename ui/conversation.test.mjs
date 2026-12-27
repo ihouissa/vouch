@@ -7,6 +7,7 @@ import {
   buildRequest,
   clean,
   evidenceQuestion,
+  measured,
   sourceDecision,
   comparison,
   lastReply,
@@ -57,6 +58,50 @@ test('explicit zero, missing rates and absent measurements stay distinct', () =>
   assert.match(warehouseReply(sample, 'Price it', null, { metrics: ['pads_m3'] }).summary, /unpriced/)
   assert.throws(() => warehouseReply(sample, 'Show roof area'), /missing/)
   assert.throws(() => warehouseReply({ ...sample, model: null }, 'Show the estimate'), /drawing/)
+})
+test('a question about one quantity gets that quantity first', () => {
+  const totals = {
+    slab_m2: 600,
+    slab_m3: 90,
+    pads_m3: 8.64,
+    roof_m2: 609.255967131,
+    wall_m2: 623.265396142,
+    frame_kg: 10080.262058167,
+    plates_kg: 298.4256,
+  }
+  const bill = {
+    scope: 'Trial inputs only',
+    rows: [
+      { label: 'Portal steel', metric: 'frame_kg', cost: 45562.78, parts: [] },
+      { label: 'Base plates, gross', metric: 'plates_kg', cost: 1790.55, parts: [] },
+      { label: 'Roof cover', metric: 'roof_m2', cost: 27148.45, parts: [] },
+    ],
+  }
+  const study = { ...warehouse, model: { ...warehouse.model, totals }, bill }
+  const summary = (q) => warehouseReply(study, q).summary
+  for (const q of ['How much steel do we need?', 'What is the steel weight?', 'how much steel'])
+    assert.equal(summary(q), '10,378.688 kg of modelled steel.')
+  assert.equal(summary('How much frame steel is there?'), '10,080.262 kg of frame steel.')
+  assert.equal(summary('What is the roof area?'), '609.256 m² of roof cover.')
+  assert.equal(summary('How much cladding is needed?'), '1,232.521 m² of roof cover and external walls.')
+  assert.equal(summary('Floor area'), '600 m² of floor.')
+  assert.equal(summary('Show the slab volume'), '90 m³ of slab concrete.')
+
+  // The follow-up must price the same lines that the answer added up.
+  const steel = warehouseReply(study, 'How much steel do we need?')
+  assert.deepEqual(steel.rows, [
+    ['Frame steel', '10,080.262 kg'],
+    ['Base plates, gross', '298.426 kg'],
+  ])
+  assert.match(steel.note, /not included/)
+  assert.match(warehouseReply(study, 'What will that cost?', null, steel).summary, /47,353\.33/)
+
+  const partial = { ...study, model: { ...study.model, totals: { frame_kg: 1 } } }
+  assert.throws(() => warehouseReply(partial, 'How much steel do we need?'), /missing/)
+})
+test('questions about a price, a view or an edit are not read as quantities', () => {
+  for (const q of ['how much is the steel', 'show cladding', 'show steel', 'add steel weight', 'steel'])
+    assert.equal(measured(q), null)
 })
 test('only explicit requests start imports or invoke project tools', () => {
   assert.ok(buildRequest('Please build a model from these drawings'))
