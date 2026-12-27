@@ -98,15 +98,18 @@ Vouch checks drawing labels and dimensions, creates a model and calculates the o
 
 ## All Hands Build
 
-[All Hands Build](https://github.com/ihouissa/all-hands-build) is a family of five open-source apps for people who build things. They share one look, and each works alone.
+[All Hands Build](https://github.com/ihouissa/all-hands-build) is a family of six open-source apps for people who build things. They share one look, and each works alone.
 
 <table>
   <tr>
-    <td width="20%" align="center" valign="top"><img src="docs/brand/unclash.svg" width="56" height="56" alt=""><br><a href="https://github.com/ihouissa/unclash"><b>Unclash</b></a><br>Finds where the trades of a building clash, and helps you decide what to do</td>
-    <td width="20%" align="center" valign="top"><img src="docs/brand/barrow.svg" width="56" height="56" alt=""><br><a href="https://github.com/ihouissa/barrow"><b>Barrow</b></a><br>Notes, issues, news and chat for a building site</td>
-    <td width="20%" align="center" valign="top"><img src="docs/brand/yardwright.svg" width="56" height="56" alt=""><br><a href="https://github.com/ihouissa/yardwright"><b>Yardwright</b></a><br>Plans the work of a boatyard</td>
-    <td width="20%" align="center" valign="top"><img src="docs/brand/vouch.svg" width="56" height="56" alt=""><br><b>Vouch</b><br>Shows what a building change does to drawings, quantities, cost and dates</td>
-    <td width="20%" align="center" valign="top"><img src="docs/brand/sitehand.svg" width="56" height="56" alt=""><br><a href="https://github.com/ihouissa/sitehand"><b>Sitehand</b></a><br>From the first visit to the last payment, for small trade businesses</td>
+    <td width="33%" align="center" valign="top"><img src="docs/brand/unclash.svg" width="56" height="56" alt=""><br><a href="https://github.com/ihouissa/unclash"><b>Unclash</b></a><br>Finds where the trades of a building clash, and helps you decide what to do</td>
+    <td width="33%" align="center" valign="top"><img src="docs/brand/barrow.svg" width="56" height="56" alt=""><br><a href="https://github.com/ihouissa/barrow"><b>Barrow</b></a><br>Notes, issues, news and chat for a building site</td>
+    <td width="33%" align="center" valign="top"><img src="docs/brand/yardwright.svg" width="56" height="56" alt=""><br><a href="https://github.com/ihouissa/yardwright"><b>Yardwright</b></a><br>Plans the work of a boatyard</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/brand/vouch.svg" width="56" height="56" alt=""><br><b>Vouch</b><br>Shows what a building change does to drawings, quantities, cost and dates</td>
+    <td width="33%" align="center" valign="top"><img src="docs/brand/sitehand.svg" width="56" height="56" alt=""><br><a href="https://github.com/ihouissa/sitehand"><b>Sitehand</b></a><br>From the first visit to the last payment, for small trade businesses</td>
+    <td width="33%" align="center" valign="top"><img src="docs/brand/goodrepair.svg" width="56" height="56" alt=""><br><a href="https://github.com/ihouissa/goodrepair"><b>Goodrepair</b></a><br>Every room, its condition and its history, in one place</td>
   </tr>
 </table>
 
