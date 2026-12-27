@@ -37,3 +37,5 @@ Exact versions are in requirements.txt and ui/pnpm-lock.yaml. Optional survey an
 | Optional [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | MIT |
 
 The software runs on [Python](https://www.python.org/) under the PSF terms and [Node.js](https://nodejs.org/) under MIT and bundled component terms. Installation uses [pip](https://pip.pypa.io/), [npm](https://github.com/npm/cli) and [pnpm](https://pnpm.io/) under MIT, Artistic-2.0 and MIT respectively.
+
+The All Hands Build price rules, Python reference, JavaScript file reader and writer, and shared price examples are part of the family interface under the MIT licence.

@@ -1,5 +1,4 @@
 """Rebase estimator-owned numeric rates onto a reviewed revision of a Vouch SoQ."""
-from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 from math import isclose, isfinite
 import re
@@ -8,6 +7,7 @@ from zipfile import ZipFile
 from openpyxl import load_workbook
 
 from .intake import Review
+from .price_check import line
 from .quantities import schedule, CODES, COLUMNS, SHEET
 
 
@@ -75,9 +75,8 @@ def read_rows(data):
 
 
 def amount(qty,rate):
-    if rate is None:
-        return None
-    return float((Decimal(str(qty))*Decimal(str(rate))).quantize(Decimal('.01'),rounding=ROUND_HALF_UP))
+    price = line(dict(qty=qty,rate=rate),{})
+    return None if price['lack'] else float(price['sell'])
 
 
 def reconcile_schedule(project, rev, data):

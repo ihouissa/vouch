@@ -164,7 +164,7 @@ def _costs(f,bill,units,by_id,measurements):
         fields.update({k:v for k,v in row.get("build_up",{}).items() if k!="unit"})
         _attributes(f,item,"Vouch_Cost",key,fields)
     _control(f,schedule,["estimate"],items)
-    _attributes(f,schedule,"Vouch_Estimate","bill",dict(scope=bill["scope"],complete=not bill["unpriced"],
+    _attributes(f,schedule,"Vouch_Estimate","bill",dict(scope=bill["scope"],complete=bill["total"] is not None,
                 priced_subtotal=bill["priced_subtotal"],total=bill["total"]))
     return schedule
 

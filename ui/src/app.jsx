@@ -94,7 +94,7 @@ function App() {
     [busy, setBusy] = useState(false)
   const [original, compare] = useState(false)
   const [input, setInput] = useState(''),
-    [active, tab] = useState('Model'),
+    [active, tab] = useState(location.hash === '#estimate' ? 'Estimate' : 'Model'),
     [modal, show] = useState()
   const [selected, select] = useState(),
     [doc, choose] = useState(),
@@ -160,7 +160,7 @@ function App() {
         return
       }
       setProjects(ids)
-      const id = localStorage.getItem('study')
+      const id = location.hash === '#estimate' ? 'demo' : localStorage.getItem('study')
       load(await request((ids.includes(id) ? id : 'demo') + '/state'))
     })
   }, [])

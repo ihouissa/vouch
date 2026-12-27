@@ -13,9 +13,10 @@ from .building_log import _events
 from .building_programme import _study
 from .civil_geometry import count, label, number, require
 from .quantities import product_lines, SHEET, COLUMNS
+from .price_check import totals
 from .project import digest
 from .reports import report_files
-from .schedule_review import amount, read_rows
+from .schedule_review import read_rows
 
 WARNING = ('NZD excluding GST. Review quantities, rates and omitted work. Blank rates are unpriced. '
            'Product amounts allocate each rounded line by quantity. Do not add them again.')
@@ -63,24 +64,24 @@ def _price(state,lines,data):
     label(data['source'],'Rate source',500)
     rates = data['rates']
     _keys(rates,*(r['code'] for r in lines))
-    total = Decimal(0)
-    missing = []
+    items = []
     for row in lines:
         code = row['code']
         value = rates[code]
+        if value is not None:
+            number(value,code+' rate',0,1e9)
+            require(round(value,6)==value,'Enter rates with at most six decimal places')
         row['rate'] = value
-        if value is None:
-            missing.append(code)
-            row['amount'] = None
-            continue
-        number(value,code+' rate',0,1e9)
-        require(round(value,6)==value,'Enter rates with at most six decimal places')
-        row['amount'] = amount(row['quantity'],value)
-        total += Decimal(str(row['amount']))
-        require(total<=Decimal('999999999999.99'),'Reduce the estimate to 12 digits before cents')
-        _allocate(row['parts'],row['amount'])
-    require(len(missing)<len(lines),'Enter at least one rate')
-    summary = dict(rows=lines,subtotal=float(total),missing=missing,warning=WARNING)
+        items.append(dict(id=code,qty=row['quantity'],rate=value))
+    result = totals(dict(sections=[dict(lines=items)]),{})
+    require(not result['missing'],'Check missing model quantities before pricing')
+    require(len(result['unpriced'])<len(lines),'Enter at least one rate')
+    require(result['together']<=Decimal('999999999999.99'),'Reduce the estimate to 12 digits before cents')
+    for row,price in zip(lines,result['rows'],strict=True):
+        row['amount'] = None if price['lack'] else float(price['sell'])
+        if row['amount'] is not None:
+            _allocate(row['parts'],row['amount'])
+    summary = dict(rows=lines,subtotal=float(result['together']),missing=result['unpriced'],warning=WARNING)
     inputs = {k:v for k,v in data.items() if k!='checksum'}
     return dict(summary,checksum=digest([inputs,summary]))
 

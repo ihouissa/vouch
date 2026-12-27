@@ -14,13 +14,15 @@ import {
   Scan,
   X,
 } from 'lucide-react'
+import { EstimateDownload } from './estimateDownload'
+import { warehouseFile } from './estimateFile'
 import { Inspect, defaults } from './inspector'
 import { createScene } from './scene'
 import { Btn, useCompact } from './kit'
 import { Button, Menu, Note } from './family/react'
 
 export const num = (n) => n.toLocaleString('en-NZ', { maximumFractionDigits: 3 })
-export const money = (n) => n.toLocaleString('en-NZ', { style: 'currency', currency: 'NZD' })
+export const money = (n) => n == null ? 'Unpriced' : n.toLocaleString('en-NZ', { style: 'currency', currency: 'NZD' })
 export const date = (d) =>
   new Date(d + 'T12:00:00').toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' })
 export const finish = (s) =>
@@ -569,14 +571,14 @@ export function Estimate({ study: s, inspect, rates }) {
                 <td>{num(r.quantity)}</td>
                 <td>{r.unit.replace('3', '³').replace('2', '²')}</td>
                 <td>{money(r.rate)}</td>
-                <td>{money(r.cost)}</td>
+                <td>{r.quantity > 0 ? money(r.cost) : 'Missing quantity'}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan="5">Measured items</td>
-              <td>{money(s.bill.total)}</td>
+              <td colSpan="5">{s.bill.total == null ? 'Priced subtotal · incomplete' : 'Measured items'}</td>
+              <td>{money(s.bill.priced_subtotal)}</td>
             </tr>
           </tfoot>
         </table>
@@ -585,6 +587,7 @@ export function Estimate({ study: s, inspect, rates }) {
         Select a description to see its rate and the measured parts. The spreadsheet export includes
         quantities only.
       </p>
+      {rates && <EstimateDownload key={s.rev} revision={s.rev} prepare={() => warehouseFile(s)} />}
     </div>
   )
 }
