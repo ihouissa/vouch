@@ -1,4 +1,5 @@
 import base64
+import gzip
 from hashlib import sha256
 from http.client import HTTPConnection
 from io import BytesIO
@@ -79,6 +80,65 @@ class Workspace(TestCase):
                     self.assertEqual(response.read(),b'local asset')
                 finally:
                     client.close()
+
+    def fetch(self, path, **headers):
+        client = HTTPConnection(*self.http.server_address, timeout=30)
+        try:
+            client.request('GET', path, headers={k.replace('_', '-'): v for k, v in headers.items()})
+            response = client.getresponse()
+            return response, response.read()
+        finally:
+            client.close()
+
+    def test_interface_files_are_compressed_and_kept_until_a_new_build(self):
+        from unittest.mock import patch
+        script = b'const room = "Hall"\n' * 200
+        with TemporaryDirectory() as tmp, patch('vouch.workspace.STATIC', Path(tmp)):
+            file = Path(tmp) / 'app.js'
+            file.write_bytes(script)
+            (Path(tmp) / 'fonts').mkdir()
+            font = 'fonts/inter-latin-wght-normal.woff2'
+            (Path(tmp) / font).write_bytes(b'packed already' * 200)
+
+            plain, body = self.fetch('/app.js')
+            self.assertEqual(body, script)
+            self.assertIsNone(plain.getheader('Content-Encoding'))
+            for refused in ('br', 'gzip;q=0', 'gzip; q=0.0, br', 'xgzip'):
+                self.assertEqual(self.fetch('/app.js', Accept_Encoding=refused)[1], script)
+
+            small, body = self.fetch('/app.js', Accept_Encoding='gzip, deflate, br;q=0.5')
+            self.assertEqual(small.getheader('Content-Encoding'), 'gzip')
+            self.assertEqual(int(small.getheader('Content-Length')), len(body))
+            self.assertLess(len(body), len(script) / 4)
+            self.assertEqual(gzip.decompress(body), script)
+            self.assertEqual(small.getheader('Vary'), 'Accept-Encoding')
+            self.assertEqual(small.getheader('Cache-Control'), 'no-cache')
+            self.assertIsNone(self.fetch('/' + font, Accept_Encoding='gzip')[0].getheader('Content-Encoding'))
+
+            # A browser keeps a tag between visits only from HTTP/1.1.
+            self.assertEqual((small.version, small.getheader('Connection')), (11, 'close'))
+            tag = small.getheader('ETag')
+            same, body = self.fetch('/app.js', If_None_Match='"old", ' + tag, Accept_Encoding='gzip')
+            self.assertEqual((same.status, body), (304, b''))
+            self.assertEqual(same.getheader('ETag'), tag)
+
+            file.write_bytes(script + b'// new build')
+            new, body = self.fetch('/app.js', If_None_Match=tag)
+            self.assertEqual((new.status, body), (200, script + b'// new build'))
+            self.assertNotEqual(new.getheader('ETag'), tag)
+
+    def test_project_data_is_compressed_but_never_kept(self):
+        plain, body = self.fetch('/api/demo/state', Cookie=self.cookie)
+        small, packed = self.fetch('/api/demo/state', Cookie=self.cookie, Accept_Encoding='gzip')
+        self.assertEqual(small.getheader('Content-Encoding'), 'gzip')
+        self.assertEqual(gzip.decompress(packed), body)
+        self.assertLess(len(packed), len(body) / 4)
+        for response in (plain, small):
+            self.assertEqual(response.getheader('Cache-Control'), 'no-store')
+            self.assertIsNone(response.getheader('ETag'))
+        book, _ = self.fetch('/api/demo/0/soq.xlsx', Cookie=self.cookie, Accept_Encoding='gzip')
+        self.assertIsNone(book.getheader('Content-Encoding'))
+        self.assertEqual(book.getheader('Cache-Control'), 'no-store')
 
     def test_revision_cycle(self):
         first = self.call('demo/state')

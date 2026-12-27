@@ -1,11 +1,14 @@
 """Private browser studies over the existing local journal and export pipeline."""
 import argparse
 import base64
+import gzip
 import json
 import re
 import secrets
 import subprocess
 import traceback
+from functools import lru_cache
+from hashlib import sha256
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
@@ -148,14 +151,61 @@ def download(project, rev, name):
     raise Review('Unknown download')
 
 
+def compressible(mime):
+    return mime.startswith('text/') or mime in ('application/json', 'image/svg+xml')
+
+
+@lru_cache(maxsize=64)
+def asset(path, mime, modified, size):
+    """Bytes, gzip bytes and tag of an interface file. A new build changes the key."""
+    body = path.read_bytes()
+    packed = gzip.compress(body, 6, mtime=0) if compressible(mime) else None
+    # Weak, because the plain and the gzip bytes share it.
+    return body, packed, f'W/"{sha256(body).hexdigest()[:32]}"'
+
+
 class Handler(BaseHTTPRequestHandler):
-    def reply(self, body, mime='application/json', status=200, filename=None):
+    # Chrome ignores the ETag of an HTTP/1.0 reply. Each reply still closes its connection.
+    protocol_version = 'HTTP/1.1'
+
+    def accepts_gzip(self):
+        for item in self.headers.get('Accept-Encoding', '').lower().split(','):
+            name, _, weight = item.partition(';')
+            if name.strip() == 'gzip':
+                return not re.fullmatch(r'\s*q\s*=\s*0(?:\.0*)?\s*', weight)
+        return False
+
+    def reply_asset(self, name, mime):
+        path = STATIC / name
+        info = path.stat()
+        body, packed, tag = asset(path, mime, info.st_mtime_ns, info.st_size)
+        known = [t.strip() for t in self.headers.get('If-None-Match', '').split(',')]
+        if tag in known:
+            return self.reply(b'', mime, status=304, tag=tag)
+        self.reply(body, mime, tag=tag, packed=packed)
+
+    def reply(self, body, mime='application/json', status=200, filename=None, tag=None, packed=None):
         if mime == 'application/json':
             body = encode(body).encode()
+            if len(body) > 1024 and self.accepts_gzip():
+                packed = gzip.compress(body, 4)
+        if packed is not None and self.accepts_gzip():
+            body = packed
+        else:
+            packed = None
         self.send_response(status)
-        self.send_header('Content-Type', mime)
-        self.send_header('Content-Length', str(len(body)))
-        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Connection', 'close')
+        if status != 304:
+            self.send_header('Content-Type', mime)
+            self.send_header('Content-Length', str(len(body)))
+        if packed is not None:
+            self.send_header('Content-Encoding', 'gzip')
+        if compressible(mime):
+            self.send_header('Vary', 'Accept-Encoding')
+        # Project data is never kept. The browser keeps interface files, and asks if they changed.
+        self.send_header('Cache-Control', 'no-cache' if tag else 'no-store')
+        if tag:
+            self.send_header('ETag', tag)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; "
                          "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
@@ -189,7 +239,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({'error': 'Unknown host'}, status=403)
         if self.command == 'GET' and self.path in ASSETS:
             name, mime = ASSETS[self.path]
-            return self.reply((STATIC / name).read_bytes(), mime)
+            return self.reply_asset(name, mime)
         if self.command == 'POST':
             if (self.headers.get('Origin') != 'http://' + self.headers['Host'] or
                     self.headers.get_content_type() != 'application/json'):
