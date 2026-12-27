@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from .drawings import drawing_files
-from .estimate import estimate
+from .estimate import estimate, unit_inputs
 from .basis import basis
 from .changes import EDITABLE
 from .rates import rate_csv
@@ -70,7 +70,10 @@ def present(state, previous):
     sheets = {name[:-4]: base64.b64encode(data).decode()
               for name, data in drawing_files(model, state['rev']).items() if name.endswith('.svg')}
     config=basis(state,STUDY)
-    return {**common, 'sheets':sheets, 'bill':estimate(model, config), 'customRates':bool(state.get('price_book')),
+    bill=estimate(model,config)
+    inputs={row['metric']:{k:float(v) for k,v in unit_inputs(row['build_up']).items()}
+            for row in bill['rows'] if 'build_up' in row}
+    return {**common, 'sheets':sheets, 'bill':bill, 'priceInputs':inputs, 'customRates':bool(state.get('price_book')),
             'library':config['rates'], 'customProgramme':bool(state.get('programme')),
             'programme':sequence(model, config['programme']),
             'diff':compare(previous and previous['model'],model,config,basis(previous,STUDY))[0]}

@@ -16,6 +16,7 @@ import re
 from .civil_geometry import (CivilError,count,label,mapping,named,number,require,
                              sequence)
 from .civil_site import _date, _ratio
+from .price_check import round_to
 
 COLUMNS="id currency as_of trade unit material waste labour_h labour_rate plant_h plant_rate crew per_shift source".split()
 _COSTS=("material","waste","labour_h","labour_rate","plant_h","plant_rate","per_shift")
@@ -207,22 +208,31 @@ def _cost(key,scope,task,rate,components,used):
                 unit_cost=rate["unit_cost"],unrounded_cost=str(total),duration=shifts)
 
 
-def _price(rows):
-    """Round once, then distribute residual cents by largest remainder."""
-    from .estimate import money
+def _allocate_rate(rows):
+    """An activity can split one measured rate across different crews or dates."""
     exact=[Decimal(r["unrounded_cost"]) for r in rows]
-    total=sum(exact)
-    require(total<=10**12,"Split the development into smaller packages")
+    cents=int(round_to(sum(exact))*100)
     whole=[int((v*100).to_integral_value(rounding=ROUND_FLOOR)) for v in exact]
-    cents=int(Decimal(str(money(total)))*100)
     extras=cents-sum(whole)
     require(0<=extras<=len(whole),"Estimate rounding mismatch")
     for i in sorted(range(len(rows)),key=lambda i:whole[i]-exact[i]*100)[:extras]:
         whole[i]+=1
-    trade=defaultdict(int)
     for row,price in zip(rows,whole):
         row.update(cost_cents=price,cost=price/100)
-        trade[row["trade"]]+=price
+    return cents
+
+
+def _price(rows):
+    """Round each rate line before adding. Only split residual cents within its activities."""
+    total=sum(Decimal(r["unrounded_cost"]) for r in rows)
+    require(total<=10**12,"Split the development into smaller packages")
+    groups=defaultdict(list)
+    for row in rows:
+        groups[row["rate_id"]].append(row)
+    cents=sum(_allocate_rate(group) for group in groups.values())
+    trade=defaultdict(int)
+    for row in rows:
+        trade[row["trade"]]+=row["cost_cents"]
     require(sum(trade.values())==cents,"Trade costs do not reconcile")
     return dict(total=cents/100,total_cents=cents,unrounded_total=str(total),
                 trade_cents=dict(sorted(trade.items())))
@@ -365,7 +375,7 @@ def schemes(spec,report,request):
                 calendar=calendar,rates=book,baseline=baseline,options=options,errors=errors,
                 review_required=True,issue_allowed=False,
                 assumptions=["Declared rates only. Waste applies to the material quantity.",
-                             "Currency totals round once to cents. Largest remainders allocate line cents.",
+                             "Round each rate to cents after measuring all its work. Largest remainders split the cents among activities.",
                              "Whole crew shifts use measured quantity and the supplied daily productivity.",
                              "One activity per named crew per working day. Ready tasks use ID order.",
                              "Crew links fix one sequence. Float applies to that sequence only.",

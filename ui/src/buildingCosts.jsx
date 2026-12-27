@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { EstimateDownload } from './estimateDownload'
+import { buildingFile } from './estimateFile'
 import { Btn } from './kit'
 
 const money = (n) =>
@@ -222,7 +224,7 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
           {report && (
             <p>
               <strong>Priced subtotal · NZD {money(report.subtotal)}</strong> · {report.missing.length}{' '}
-              unpriced lines
+              unpriced {report.missing.length === 1 ? 'line' : 'lines'}
             </p>
           )}
           {version ? (
@@ -236,6 +238,14 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
                   {title}
                 </a>
               ))}
+              {!busy && (
+                <EstimateDownload
+                  key={version}
+                  revision={rev}
+                  version={version}
+                  prepare={() => buildingFile(record.model, rev, version, report)}
+                />
+              )}
             </div>
           ) : (
             editable && (

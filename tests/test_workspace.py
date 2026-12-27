@@ -479,6 +479,9 @@ class Workspace(TestCase):
         import csv
         from io import StringIO
         before=self.call('demo/state')
+        self.assertEqual(before['priceInputs']['slab_m3'],
+                         dict(mat=210,hours=0.8,charge=50,wage=50,out=10))
+        self.assertEqual(before['priceInputs']['wall_m2']['mat'],31.9)
         raw=self.call('demo/0/rates.csv').decode()
         table=list(csv.reader(StringIO(raw)))
         slab=next(r for r in table if r[0]=='slab_m3')
