@@ -20,7 +20,8 @@ let workspace = ''
 export function setChatWorkspace(id) {
   workspace = id || ''
 }
-const keyFor = (project) => 'proven-chat/' + workspace + '/' + project
+export const tabKey = (kind, project) => 'proven-' + kind + '/' + workspace + '/' + project
+const keyFor = (project) => tabKey('chat', project)
 function restore(project, seed) {
   try {
     const chats = workspace && JSON.parse(sessionStorage.getItem(keyFor(project)))

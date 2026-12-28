@@ -8,6 +8,8 @@ You can also ask in **Project chat**. “How much steel do we need?” gives 10,
 
 Use **Project rates** to review the pricing basis. Sample amounts exclude tax, margins, design and temporary works allowances. Check the scope and all unpriced work before using any subtotal.
 
+Rates that you type stay in the browser tab until you save them or select **Clear edits**. You can close the window, or discard a preview, and continue later.
+
 ## How a line is priced
 
 Vouch uses the All Hands Build price rules. It adds waste to material only. It charges labour at the wage rate and includes the machine cost separately. For each cubic metre of slab, the example uses NZD 210 for material with waste, NZD 40 for labour and NZD 10 for the machine. The drawing still measures 90 m³ even when the order includes extra material.

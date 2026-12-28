@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Btn } from './kit'
+import { tabKey } from './projectChat'
+import { decimal, editCell, keepDraft, readDraft, withEdits } from './rateDraft'
 import { Pair, money, title } from './views'
 
 const fields = {
@@ -12,19 +14,23 @@ const fields = {
   plant_rate: 'Plant rate per hour (NZD)',
 }
 const headers = ['metric', 'unit', ...Object.keys(fields)]
-const decimal = (v) =>
-  v == null ? '' : typeof v === 'number' && String(v).includes('e') ? v.toFixed(9) : String(v)
+const storage = () => sessionStorage
+const draftKey = (project) => tabKey('rates', project)
+export const forgetRates = (project) => keepDraft(storage, draftKey(project), {})
+
 export function RateEditor({ study: s, preview, busy }) {
   const [mode, choose] = useState('edit'),
-    [rates, update] = useState(s.library),
+    [draft] = useState(() => readDraft(storage, draftKey(s.id), s.library)),
+    [edits, update] = useState(draft.edits),
     [file, upload] = useState('')
-  const [metric, select] = useState(s.bill.rows[0].metric),
-    [source, cite] = useState(''),
+  const [metric, select] = useState(Object.keys(draft.edits)[0] || s.bill.rows[0].metric),
+    [source, cite] = useState(draft.source),
     [error, fail] = useState('')
+  const rates = withEdits(s.library, edits)
   const row = rates[metric]
-  const changed = Object.keys(rates).filter(
-    (k) => JSON.stringify(rates[k]) !== JSON.stringify(s.library[k]),
-  )
+  const changed = Object.keys(edits)
+  const restored = Object.keys(draft.edits).length > 0
+  useEffect(() => keepDraft(storage, draftKey(s.id), edits, source), [s.id, edits, source])
   const csv = () =>
     [
       headers.join(','),
@@ -80,7 +86,7 @@ export function RateEditor({ study: s, preview, busy }) {
                   min="0"
                   step="any"
                   value={decimal(row[k])}
-                  onChange={(e) => update({ ...rates, [metric]: { ...row, [k]: e.target.value } })}
+                  onChange={(e) => update(editCell(s.library, edits, metric, k, e.target.value))}
                 />
               </label>
             ))}
@@ -88,8 +94,22 @@ export function RateEditor({ study: s, preview, busy }) {
           <p>Use 0.05 for 5% waste. Supply both hours and hourly cost or leave both blank.</p>
           <small>
             {changed.length} of {Object.keys(rates).length} measures edited. Other measures keep their
-            current rates.
+            current rates.{restored && changed.length > 0 && ' Your unsaved edits are back.'}
           </small>
+          {changed.length > 0 && (
+            <div className="row">
+              <Btn
+                className="text"
+                disabled={busy}
+                onClick={() => {
+                  update({})
+                  cite('')
+                }}
+              >
+                Clear edits
+              </Btn>
+            </div>
+          )}
         </>
       )}
       {mode === 'file' && (
