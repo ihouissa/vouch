@@ -40,7 +40,7 @@ import {
 } from './views'
 import { Decisions, ConflictReview, SheetChanges, AvailabilityReview } from './sources'
 import { CalendarDelta, CalendarEditor } from './calendar'
-import { RateEditor, RateDelta } from './rates'
+import { RateEditor, RateDelta, forgetRates } from './rates'
 import { TenderLibrary } from './tender'
 import { ScheduleReview } from './schedule'
 import { Analysis } from './analysis'
@@ -214,6 +214,7 @@ function App() {
   function save(fromChat = false) {
     return run(async () => {
       load(await request(study.id + '/save', pending.op))
+      if (pending.op.action === 'rates') forgetRates(study.id)
       switchTab(
         pending.op.action === 'rates'
           ? 'Estimate'
