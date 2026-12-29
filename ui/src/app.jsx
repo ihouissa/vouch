@@ -39,7 +39,7 @@ import {
   title,
 } from './views'
 import { Decisions, ConflictReview, SheetChanges, AvailabilityReview } from './sources'
-import { CalendarDelta, CalendarEditor } from './calendar'
+import { CalendarDelta, CalendarEditor, forgetProgramme } from './calendar'
 import { RateEditor, RateDelta, forgetRates } from './rates'
 import { TenderLibrary } from './tender'
 import { ScheduleReview } from './schedule'
@@ -215,6 +215,7 @@ function App() {
     return run(async () => {
       load(await request(study.id + '/save', pending.op))
       if (pending.op.action === 'rates') forgetRates(study.id)
+      if (pending.op.action === 'programme') forgetProgramme(study.id)
       switchTab(
         pending.op.action === 'rates'
           ? 'Estimate'
