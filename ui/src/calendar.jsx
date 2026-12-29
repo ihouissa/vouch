@@ -1,36 +1,43 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Btn } from './kit'
+import { calendarCells, calendarFrom, stageCell, toggleWorkday, workdaysOf } from './programmeDraft'
+import { tabKey } from './projectChat'
+import { editCell, keepDraft, readDraft, withEdits } from './rateDraft'
 import { Pair, num, title } from './views'
 
 const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const weekdays = (days) => days.map((i) => names[i]).join(' ')
-const parseDays = (text) => (text.trim() ? text.trim().split(/[\s,]+/) : [])
 const unit = (metric) => metric.split('_').at(-1).replace('3', '³').replace('2', '²')
+const storage = () => sessionStorage
+const draftKey = (project) => tabKey('programme', project)
+export const forgetProgramme = (project) => keepDraft(storage, draftKey(project), {})
 
 export function CalendarEditor({ study: s, preview, busy, additionalCrews = [] }) {
   const initial = s.programme.calendar
-  const [start, setStart] = useState(initial.start),
-    [days, setDays] = useState(initial.workdays)
-  const [source, cite] = useState(''),
-    [holidays, setHolidays] = useState(initial.holidays.join(', '))
-  const [resources, setResources] = useState(initial.resources)
-  const [off, setOff] = useState(
-    Object.fromEntries(
-      Object.entries(initial.crew_holidays).map(([crew, days]) => [crew, days.join(', ')]),
-    ),
-  )
+  const base = calendarCells(initial)
+  // Only a study has an id. The office programme keeps its edits open during a preview.
+  const [draft] = useState(() => (s.id ? readDraft(storage, draftKey(s.id), base).edits : {}))
+  const [edits, update] = useState(draft)
+  useEffect(() => {
+    if (s.id) keepDraft(storage, draftKey(s.id), edits)
+  }, [s.id, edits])
+  const cells = withEdits(base, edits)
+  const { start, source, holidays } = cells.plan
+  const days = workdaysOf(cells)
+  const off = cells.off
+  const set = (group, field, value) => update(editCell(base, edits, group, field, value))
+  const edited = Object.keys(edits).length > 0
+  const stages = Object.keys(initial.resources)
   const crews = [
     ...new Set(
-      [...Object.values(resources).map((r) => r.crew), ...additionalCrews]
+      [...stages.map((k) => cells[stageCell(k)].crew), ...additionalCrews]
         .map((crew) => crew.trim())
         .filter(Boolean),
     ),
   ]
   const orphan = Object.keys(off).filter((crew) => off[crew] && !crews.includes(crew))
-  const stages = Object.keys(resources)
   const [stage, choose] = useState(stages[0])
-  const group = resources[stage]
-  const change = (values) => setResources({ ...resources, [stage]: { ...group, ...values } })
+  const group = cells[stageCell(stage)]
   const tasks = s.programme.tasks.filter((t) => t.stage === stage)
   const measure = unit(
     tasks[0]?.metric ||
@@ -47,26 +54,6 @@ export function CalendarEditor({ study: s, preview, busy, additionalCrews = [] }
       }[stage] ||
       'm3',
   )
-  function submit() {
-    const plan = {
-      start,
-      source,
-      workdays: days,
-      holidays: parseDays(holidays),
-      crew_holidays: Object.fromEntries(
-        Object.entries(off)
-          .filter(([, v]) => v.trim())
-          .map(([name, v]) => [name, parseDays(v)]),
-      ),
-      resources: Object.fromEntries(
-        stages.map((k) => [
-          k,
-          { crew: resources[k].crew.trim(), per_day: Number(resources[k].per_day) },
-        ]),
-      ),
-    }
-    preview('programme', plan)
-  }
   return (
     <div className="rateEditor">
       <p>
@@ -80,7 +67,7 @@ export function CalendarEditor({ study: s, preview, busy, additionalCrews = [] }
           type="date"
           value={start}
           disabled={busy}
-          onChange={(e) => setStart(e.target.value)}
+          onChange={(e) => set('plan', 'start', e.target.value)}
         />
       </label>
       <p>Working days</p>
@@ -90,7 +77,7 @@ export function CalendarEditor({ study: s, preview, busy, additionalCrews = [] }
             key={i}
             disabled={busy}
             aria-pressed={days.includes(i)}
-            onClick={() => setDays(days.includes(i) ? days.filter((d) => d !== i) : [...days, i])}
+            onClick={() => set('plan', 'workdays', toggleWorkday(cells, i))}
           >
             {name}
           </Btn>
@@ -102,7 +89,7 @@ export function CalendarEditor({ study: s, preview, busy, additionalCrews = [] }
           className="fam-input"
           value={holidays}
           disabled={busy}
-          onChange={(e) => setHolidays(e.target.value)}
+          onChange={(e) => set('plan', 'holidays', e.target.value)}
         />
       </label>
       <p>Enter days off as YYYY-MM-DD, separated by commas. Leave empty for none.</p>
@@ -129,7 +116,7 @@ export function CalendarEditor({ study: s, preview, busy, additionalCrews = [] }
             value={group.crew}
             disabled={busy}
             maxLength={60}
-            onChange={(e) => change({ crew: e.target.value })}
+            onChange={(e) => set(stageCell(stage), 'crew', e.target.value)}
           />
         </label>
         <label>
@@ -141,7 +128,7 @@ export function CalendarEditor({ study: s, preview, busy, additionalCrews = [] }
             min="0"
             disabled={busy}
             value={group.per_day}
-            onChange={(e) => change({ per_day: e.target.value })}
+            onChange={(e) => set(stageCell(stage), 'per_day', e.target.value)}
           />
         </label>
       </div>
@@ -156,7 +143,7 @@ export function CalendarEditor({ study: s, preview, busy, additionalCrews = [] }
             className="fam-input"
             disabled={busy}
             value={Object.hasOwn(off, crew) ? off[crew] : ''}
-            onChange={(e) => setOff({ ...off, [crew]: e.target.value })}
+            onChange={(e) => set('off', crew, e.target.value)}
           />
         </label>
       ))}
@@ -167,13 +154,21 @@ export function CalendarEditor({ study: s, preview, busy, additionalCrews = [] }
           disabled={busy}
           maxLength={120}
           value={source}
-          onChange={(e) => cite(e.target.value)}
+          onChange={(e) => set('plan', 'source', e.target.value)}
         />
       </label>
+      {s.id && edited && (
+        <div className="row wrap unsaved">
+          <small>Unsaved edits stay in this browser tab.</small>
+          <Btn className="text" disabled={busy} onClick={() => update({})}>
+            Clear edits
+          </Btn>
+        </div>
+      )}
       <Btn
         className="primary"
         disabled={busy || !start || !days.length || !source.trim() || orphan.length > 0}
-        onClick={submit}
+        onClick={() => preview('programme', calendarFrom(cells))}
       >
         Preview programme
       </Btn>

@@ -2,7 +2,7 @@
 
 Use the appearance menu to follow your device or choose light or dark. The browser remembers the choice. On a phone, expand chat to read longer replies. **Hide all panels** gives you the whole model. **Restore panels** brings the controls back.
 
-The default server runs on your computer on port 7842. The workspace stores projects under `.work/sessions`. The browser uses a cookie to select the folder. Changing browser or port can open a different workspace. Conversation excerpts and unsaved rates stay in the tab. Closing the tab clears them, but saved projects stay on disk. Keep the entire session directory private.
+The default server runs on your computer on port 7842. The workspace stores projects under `.work/sessions`. The browser uses a cookie to select the folder. Changing browser or port can open a different workspace. Conversation excerpts, unsaved rates and unsaved programme settings stay in the tab. Closing the tab clears them, but saved projects stay on disk. Keep the entire session directory private.
 
 The browser keeps the interface files, such as the page script and fonts, and asks the server each time if they changed. After an update, reload the page to get the new version. The server tells the browser not to keep project data in its cache.
 

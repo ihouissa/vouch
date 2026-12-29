@@ -745,7 +745,8 @@ footer > span:last-child {
 .estimate .estimateItem.fam-btn:is(:hover, :focus-visible) {
   text-decoration-color: currentColor;
 }
-.rateEditor label + .fam-btn {
+.rateEditor label + .fam-btn,
+.rateEditor .unsaved {
   margin-block-start: var(--m);
 }
 .table .fam-btn {
