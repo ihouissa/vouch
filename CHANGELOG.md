@@ -9,3 +9,4 @@ The first release is in preparation. It includes the local study workspace, ware
 - The workspace opens faster on a phone. The first visit loads a third of the data, and the browser keeps the interface files until they change. Project data is still never kept in the browser cache.
 - Rates that you type in **Project rates** stay until you save or clear them. Before, closing the window or discarding the preview deleted them without a message.
 - **Programme settings** keep what you type until you save or clear it: the source, dates, days off, crews and daily outputs. Before, closing the window or discarding the preview deleted it without a message.
+- **Review changes** and source decisions show small sizes in millimetres and no longer round them. Before, a slab of 162.5 mm read “0.163 m”, and a change from 150 to 150.4 mm read “0.15 m → 0.15 m”.

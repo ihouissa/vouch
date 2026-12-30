@@ -25,8 +25,7 @@ function Evidence({ reply, current, locked, study, openSheet, submit }) {
     <>
       {modelValue != null && (
         <p>
-          Model · {title(label)} ·{' '}
-          {field === 'thickness' ? num(modelValue * 1000) + ' mm' : val(field, modelValue)}
+          Model · {title(label)} · {val(field, modelValue)}
         </p>
       )}
       {matches.map((hit, i) => (
