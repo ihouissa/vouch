@@ -19,6 +19,7 @@ import { warehouseFile } from './estimateFile'
 import { Inspect, defaults } from './inspector'
 import { createScene } from './scene'
 import { Btn, useCompact } from './kit'
+import { lengthText, sizeText } from './measure'
 import { Button, Menu, Note } from './family/react'
 
 export const num = (n) => n.toLocaleString('en-NZ', { maximumFractionDigits: 3 })
@@ -57,7 +58,9 @@ export const val = (k, n) =>
   n == null
     ? 'Missing'
     : typeof n === 'number'
-      ? (k === 'inertia' || k === 'section_area' ? String(n) : num(n)) + (units[k] ?? ' m')
+      ? k in units
+        ? (k === 'inertia' || k === 'section_area' ? String(n) : num(n)) + units[k]
+        : lengthText(k, n)
       : title(n)
 const sizes = {
   length: 'Length',
@@ -241,7 +244,7 @@ export function Overview({ study: s, selected, pick, openSheet, edit, tab, openP
         <code>{el.id}</code>
         <section>
           <Pair label="Material">{el.material.toUpperCase()}</Pair>
-          <Pair label="Local size (m)">{el.size.map(num).join(' × ')}</Pair>
+          <Pair label="Local size (m)">{sizeText(el.size)}</Pair>
           {Object.entries(el.quantities).map(([key, n]) => (
             <Pair key={key} label={title(key.split('_').slice(0, -1).join(' '))}>
               {num(n)} {key.split('_').at(-1).replace('3', '³').replace('2', '²')}
@@ -342,7 +345,7 @@ export function Overview({ study: s, selected, pick, openSheet, edit, tab, openP
               onClick={() => edit(k, name)}
             >
               {name}
-              <strong>{k === 'thickness' ? num(p[k] * 1000) + ' mm' : val(k, p[k])}</strong>
+              <strong>{val(k, p[k])}</strong>
             </Btn>
           ))}
       </section>
