@@ -10,3 +10,4 @@ The first release is in preparation. It includes the local study workspace, ware
 - Rates that you type in **Project rates** stay until you save or clear them. Before, closing the window or discarding the preview deleted them without a message.
 - **Programme settings** keep what you type until you save or clear it: the source, dates, days off, crews and daily outputs. Before, closing the window or discarding the preview deleted it without a message.
 - **Review changes** and source decisions show small sizes in millimetres and no longer round them. Before, a slab of 162.5 mm read “0.163 m”, and a change from 150 to 150.4 mm read “0.15 m → 0.15 m”.
+- **Quantity survey and rates** in the worked office keeps typed rates, the estimator and the source until you save or clear them. Before, playing the construction sequence, reloading the estimates or choosing a saved estimate deleted them without a message.
