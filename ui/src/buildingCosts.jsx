@@ -2,40 +2,55 @@ import { useState } from 'react'
 import { EstimateDownload } from './estimateDownload'
 import { buildingFile } from './estimateFile'
 import { Btn } from './kit'
+import { tabKey } from './projectChat'
+import { decimal, editCell, keepDraft, readDraft, withEdits } from './rateDraft'
+import { lineCell, surveyCells, surveyEdits, surveyRates } from './surveyDraft'
 
 const money = (n) =>
   n == null
     ? 'Unpriced'
     : n.toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const storage = () => sessionStorage
 
 export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
   const [record, show] = useState()
-  const [rates, update] = useState({})
-  const [source, note] = useState('')
-  const [author, sign] = useState('')
+  const [latest, base] = useState({})
+  const [shown, update] = useState({})
+  const [edits, keep] = useState({})
+  const [restored, tell] = useState(false)
   const [report, display] = useState()
   const [version, select] = useState(0)
   const [busy, work] = useState(false)
   const [error, fail] = useState('')
   const [code, focus] = useState('')
-  const base = path + '/' + rev + '/estimate'
+  const url = path + '/' + rev + '/estimate'
+  const draftKey = tabKey('survey', path)
   const originals = new Map(areas.map((a) => [a.ref, a]))
   const selected = (report?.rows || record?.lines)?.find((r) => r.code === code)
   const refs = [...new Set(selected?.parts.flatMap((p) => p.sources))]
-  function edit() {
+  const { author = '', source = '' } = shown.note || {}
+  const unsaved = Object.keys(edits).length > 0
+  // A saved estimate is read-only while other edits wait, so that they are not replaced.
+  const locked = !editable || busy || (version > 0 && unsaved)
+  function draft(next, cells = latest) {
+    keep(next)
+    keepDraft(storage, draftKey, next, '')
+    update(withEdits(cells, next))
     display(null)
     select(0)
     fail('')
   }
+  const edit = (key, field, value) =>
+    draft(editCell(latest, surveyEdits(latest, shown), key, field, value))
   async function run(action, id) {
     work(true)
     fail('')
     try {
       const data =
         action === 'read'
-          ? await request(base + '/' + id)
+          ? await request(url + '/' + id)
           : await request(
-              base,
+              url,
               action === 'load'
                 ? undefined
                 : {
@@ -43,7 +58,7 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
                     seq: record.versions.length,
                     author: author.trim(),
                     source: source.trim(),
-                    rates,
+                    rates: surveyRates(shown),
                     checksum: action === 'save' ? report.checksum : null,
                   },
             )
@@ -53,11 +68,18 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
       if (action !== 'read') show({ ...data, lines })
       display(result)
       select(saved?.seq || 0)
-      update(Object.fromEntries(lines.map((r) => [r.code, r.rate ?? null])))
-      if (saved) {
-        note(saved.source)
-        sign(saved.author)
-      }
+      if (action === 'preview') return
+      const cells = surveyCells(lines, saved)
+      update(cells)
+      if (action === 'read') return
+      base(cells)
+      if (!editable) return
+      if (action === 'save') keepDraft(storage, draftKey, {})
+      const found = readDraft(storage, draftKey, cells).edits
+      const some = Object.keys(found).length > 0
+      tell(some)
+      if (some) draft(found, cells)
+      else keep({})
     } catch (e) {
       fail(e.message)
     } finally {
@@ -90,9 +112,13 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
                 className="fam-input"
                 value={version}
                 disabled={busy}
-                onChange={(e) => run('read', Number(e.target.value))}
+                onChange={(e) => {
+                  const id = Number(e.target.value)
+                  if (id) run('read', id)
+                  else draft(edits)
+                }}
               >
-                <option value={0} disabled>
+                <option value={0} disabled={!unsaved}>
                   Unsaved estimate
                 </option>
                 {record.versions.map((v) => (
@@ -137,15 +163,9 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
                         type="number"
                         min="0"
                         step="any"
-                        disabled={busy || !editable}
-                        value={rates[r.code] ?? ''}
-                        onChange={(e) => {
-                          edit()
-                          update({
-                            ...rates,
-                            [r.code]: e.target.value === '' ? null : Number(e.target.value),
-                          })
-                        }}
+                        disabled={locked}
+                        value={decimal(shown[lineCell(r.code)]?.rate)}
+                        onChange={(e) => edit(lineCell(r.code), 'rate', e.target.value)}
                       />
                     </td>
                     <td className={report && r.amount != null ? 'priced' : undefined}>
@@ -195,17 +215,14 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
               })}
             </div>
           )}
-          <fieldset className="rateEditor" disabled={!editable || busy}>
+          <fieldset className="rateEditor" disabled={locked}>
             <label>
               Estimator
               <input
                 className="fam-input"
                 value={author}
                 maxLength={80}
-                onChange={(e) => {
-                  edit()
-                  sign(e.target.value)
-                }}
+                onChange={(e) => edit('note', 'author', e.target.value)}
               />
             </label>
             <label>
@@ -214,13 +231,31 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
                 className="fam-input"
                 value={source}
                 maxLength={500}
-                onChange={(e) => {
-                  edit()
-                  note(e.target.value)
-                }}
+                onChange={(e) => edit('note', 'source', e.target.value)}
               />
             </label>
           </fieldset>
+          {unsaved && (
+            <div className="row wrap unsaved">
+              <small>
+                {version
+                  ? 'You have unsaved edits. To continue, choose “Unsaved estimate” in the list.'
+                  : restored
+                    ? 'Your unsaved edits are back.'
+                    : 'Unsaved edits stay in this tab until you save or clear them.'}
+              </small>
+              <Btn
+                className="text"
+                disabled={busy}
+                onClick={() => {
+                  keepDraft(storage, draftKey, {})
+                  run('load')
+                }}
+              >
+                Clear edits
+              </Btn>
+            </div>
+          )}
           {report && (
             <p>
               <strong>Priced subtotal · NZD {money(report.subtotal)}</strong> · {report.missing.length}{' '}
@@ -234,7 +269,7 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
                 csv: 'Product costs CSV',
                 pdf: 'Draft survey PDF',
               }).map(([ext, title]) => (
-                <a key={ext} download href={'/api/' + base + '/' + version + '.' + ext}>
+                <a key={ext} download href={'/api/' + url + '/' + version + '.' + ext}>
                   {title}
                 </a>
               ))}
@@ -255,7 +290,7 @@ export function BuildingCosts({ rev, request, path, choose, editable, areas }) {
                   busy ||
                   !author.trim() ||
                   !source.trim() ||
-                  !Object.values(rates).some((v) => v != null)
+                  !Object.values(surveyRates(shown)).some((v) => v != null)
                 }
                 onClick={() => run(report ? 'save' : 'preview')}
               >

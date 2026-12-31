@@ -8,7 +8,7 @@ You can also ask in **Project chat**. “How much steel do we need?” gives 10,
 
 Use **Project rates** to review the pricing basis. Sample amounts exclude tax, margins, design and temporary works allowances. Check the scope and all unpriced work before using any subtotal.
 
-Rates that you type stay in the browser tab until you save them or select **Clear edits**. You can close the window, or discard a preview, and continue later.
+Rates that you type stay in the browser tab until you save them or select **Clear edits**. You can close the window, or discard a preview, and continue later. **Quantity survey and rates** in the worked office works in the same way. If you open a saved estimate while you have unsaved edits, choose **Unsaved estimate** in the list to go back to them.
 
 ## How a line is priced
 
