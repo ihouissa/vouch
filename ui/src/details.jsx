@@ -80,21 +80,18 @@ function numeric(fields, values) {
   )
 }
 
-export function DetailForm({ kind, study: s, busy, run, result, edit, initial }) {
+export function DetailForm({ kind, study: s, busy, run, result, edit, inputs: kept, source, change }) {
   const bars = kind === 'rebar',
     fields = bars ? barFields : formFields
   const hosts = s.model.elements.filter((e) => ['slab', 'footing'].includes(e.type))
-  const [data, set] = useState(
-    initial?.host
-      ? initial
-      : {
-          host: 'slab',
-          ...(bars ? { layers: [{ axis: 'x', face: 'low' }] } : { faces: sides, turn: false }),
-        },
-  )
-  const [source, cite] = useState('')
+  const data = kept.host
+    ? kept
+    : {
+        host: 'slab',
+        ...(bars ? { layers: [{ axis: 'x', face: 'low' }] } : { faces: sides, turn: false }),
+      }
   const selected = hosts.find((e) => e.id === data.host)
-  const update = (patch) => set({ ...data, ...patch })
+  const update = (patch) => change({ ...data, ...patch })
   const replace = (i, patch) =>
     update({ layers: data.layers.map((row, index) => (index === i ? { ...row, ...patch } : row)) })
   function request() {
@@ -169,10 +166,12 @@ export function DetailForm({ kind, study: s, busy, run, result, edit, initial })
       <Btn
         className="text"
         disabled={busy}
-        onClick={() => {
-          set({ host: data.host, ...(bars ? sampleBars : sampleForms) })
-          cite('Synthetic ' + (bars ? 'steel' : 'plywood') + ' trial only')
-        }}
+        onClick={() =>
+          change(
+            { host: data.host, ...(bars ? sampleBars : sampleForms) },
+            'Synthetic ' + (bars ? 'steel' : 'plywood') + ' trial only',
+          )
+        }
       >
         Use sample inputs
       </Btn>
@@ -276,7 +275,7 @@ export function DetailForm({ kind, study: s, busy, run, result, edit, initial })
           value={source}
           maxLength={180}
           disabled={busy}
-          onChange={(e) => cite(e.target.value)}
+          onChange={(e) => change(data, e.target.value)}
         />
       </label>
       <Btn
