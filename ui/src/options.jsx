@@ -4,17 +4,15 @@ import { Btn } from './kit'
 import { date, money, num, title } from './views'
 
 const letters = ['A', 'B', 'C']
-export function OptionsForm({ study: s, run, busy, runs, labels }) {
-  const [edits, edit] = useState(['', '']),
-    [source, name] = useState('')
-  const [links, connect] = useState({}),
-    [confirmed, confirm] = useState(false)
+export function OptionsForm({ study: s, run, busy, runs, labels, inputs, source, change }) {
+  const { edits = ['', ''], links = {} } = inputs
+  const [confirmed, confirm] = useState(false)
   const checks = Object.values(links).filter(Boolean)
   const trials = runs.filter(
     (r) => r.rev === s.rev && ['footings', 'pressure', 'earthworks'].includes(r.kind),
   )
-  function change(items) {
-    edit(items)
+  function update(patch) {
+    change({ edits, links, ...patch })
     confirm(false)
   }
   return (
@@ -27,7 +25,7 @@ export function OptionsForm({ study: s, run, busy, runs, labels }) {
           disabled={busy}
           maxLength={120}
           value={source}
-          onChange={(e) => name(e.target.value)}
+          onChange={(e) => change({ edits, links }, e.target.value)}
         />
       </label>
       {edits.map((v, i) => (
@@ -42,18 +40,18 @@ export function OptionsForm({ study: s, run, busy, runs, labels }) {
             placeholder={
               ['Add another bay', 'Raise pitch by 5 degrees', 'Increase pad width by 200 mm'][i]
             }
-            onChange={(e) => change(edits.map((x, j) => (i === j ? e.target.value : x)))}
+            onChange={(e) => update({ edits: edits.map((x, j) => (i === j ? e.target.value : x)) })}
           />
         </label>
       ))}
       <div className="row wrap">
         {edits.length < 3 && (
-          <Btn disabled={busy} onClick={() => change([...edits, ''])}>
+          <Btn disabled={busy} onClick={() => update({ edits: [...edits, ''] })}>
             Add option
           </Btn>
         )}
         {edits.length > 1 && (
-          <Btn disabled={busy} onClick={() => change(edits.slice(0, -1))}>
+          <Btn disabled={busy} onClick={() => update({ edits: edits.slice(0, -1) })}>
             Remove last
           </Btn>
         )}
@@ -68,10 +66,7 @@ export function OptionsForm({ study: s, run, busy, runs, labels }) {
               className="fam-input"
               disabled={busy}
               value={links[kind] || ''}
-              onChange={(e) => {
-                connect({ ...links, [kind]: e.target.value })
-                confirm(false)
-              }}
+              onChange={(e) => update({ links: { ...links, [kind]: e.target.value } })}
             >
               <option value="">Exclude</option>
               {trials

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Download, FileText, Play, Plus, Minus } from 'lucide-react'
 import { Btn } from './kit'
+import { tabKey } from './projectChat'
+import { dropStudy, keepStudy, openStudy, readStudies } from './studyDraft'
 import { Pair, num, title } from './views'
 
 import { StudyQuantities } from './schedule'
@@ -21,6 +23,7 @@ const labels = {
 const faces = ['south_wall', 'south_roof', 'north_roof', 'north_wall']
 const sample = { south_wall: -570, south_roof: 510, north_roof: 770, north_wall: 230 }
 const sampleSite = 'x,y,z\n-20,-10,-1.1\n50,-10,0.3\n50,40,0.3\n-20,40,-1.1'
+const storage = () => sessionStorage
 const unit = (value, scale, suffix) => num(value * scale) + ' ' + suffix
 function Results({ record: r, base, request }) {
   const [frame, setFrame] = useState('surface')
@@ -130,13 +133,19 @@ function Results({ record: r, base, request }) {
   )
 }
 export function Analysis({ study: s, request, readFile, preview, previewBusy }) {
-  const [kind, setKind] = useState('gravity'),
+  const draftKey = tabKey('studies', s.id)
+  const [drafts, remember] = useState(() => readStudies(storage, draftKey))
+  const [kind, setKind] = useState(() => {
+      const last = Object.keys(drafts).at(-1)
+      return last in labels ? last : 'gravity'
+    }),
     [runs, history] = useState([])
   const [result, show] = useState(null),
     [error, fail] = useState(''),
     [busy, work] = useState(false)
-  const [inputs, change] = useState({}),
-    [source, cite] = useState('')
+  const [opened, reopen] = useState(() => openStudy(drafts, kind, s.checksum))
+  const [inputs, change] = useState(opened.inputs),
+    [source, cite] = useState(opened.source)
   const base = '/api/' + s.id + '/studies'
   const list = () => request(s.id + '/studies')
   const archived = result && result.rev !== s.rev
@@ -153,30 +162,41 @@ export function Analysis({ study: s, request, readFile, preview, previewBusy }) 
       active = false
     }
   }, [s.id, s.rev])
-  function select(value) {
+  function select(value, from = drafts) {
+    const draft = openStudy(from, value, s.checksum)
     setKind(value)
     show(null)
     fail('')
-    change({})
-    cite('')
+    reopen(draft)
+    change(draft.inputs)
+    cite(draft.source)
   }
-  function sampleData() {
+  function clear() {
+    const rest = dropStudy(storage, draftKey, drafts, kind)
+    remember(rest)
+    select(kind, rest)
+  }
+  function edit(next, from = source) {
     show(null)
+    change(next)
+    cite(from)
+    remember(
+      keepStudy(storage, draftKey, drafts, kind, { inputs: next, source: from, checksum: s.checksum }),
+    )
+  }
+  const update = (patch) => edit({ ...inputs, ...patch })
+  function sampleData() {
     fail('')
     if (kind === 'footings') {
-      change({ unit_weight: 24, additional_load: 0, pressure_limit: 80 })
-      cite('Synthetic concrete and pressure trial only')
+      edit(
+        { unit_weight: 24, additional_load: 0, pressure_limit: 80 },
+        'Synthetic concrete and pressure trial only',
+      )
     } else if (kind === 'earthworks') {
-      change({ csv: sampleSite, drop: 0.15 })
-      cite('Synthetic sloping ground for testing only')
+      edit({ csv: sampleSite, drop: 0.15 }, 'Synthetic sloping ground for testing only')
     } else {
-      change(sample)
-      cite('Synthetic net pressures for testing only')
+      edit(sample, 'Synthetic net pressures for testing only')
     }
-  }
-  function update(patch) {
-    show(null)
-    change({ ...inputs, ...patch })
   }
   async function calculate(key, prepare) {
     try {
@@ -197,7 +217,9 @@ export function Analysis({ study: s, request, readFile, preview, previewBusy }) 
           )
       if (record.checksum !== s.history.find((h) => h.rev === record.rev)?.checksum)
         throw new Error('The study does not match this model history.')
+      if (!key) remember(dropStudy(storage, draftKey, drafts, kind, drafts[kind]))
       setKind(record.kind)
+      reopen({})
       cite(record.source)
       change(record.inputs)
       show(record)
@@ -228,6 +250,12 @@ export function Analysis({ study: s, request, readFile, preview, previewBusy }) 
       <div className="calcLayout">
         <div className="calcForm">
           <h3>Study inputs · R{result?.rev ?? s.rev}</h3>
+          {opened.back && !result && drafts[kind] && (
+            <p role="status">
+              Your unsaved inputs are back.
+              {opened.changed && ' The model changed. Check them and the source before you run the study.'}
+            </p>
+          )}
           {kind === 'rebar' || kind === 'formwork' ? (
             <DetailForm
               key={kind + (result?.id || 'new')}
@@ -235,10 +263,13 @@ export function Analysis({ study: s, request, readFile, preview, previewBusy }) 
               kind={kind}
               busy={busy}
               result={result}
-              initial={inputs}
+              inputs={inputs}
+              source={source}
+              change={edit}
               edit={() => {
                 show(null)
                 fail('')
+                cite('')
               }}
               run={calculate}
             />
@@ -251,7 +282,16 @@ export function Analysis({ study: s, request, readFile, preview, previewBusy }) 
                 </Btn>
               </>
             ) : (
-              <OptionsForm study={s} run={calculate} busy={busy} runs={runs} labels={labels} />
+              <OptionsForm
+                study={s}
+                run={calculate}
+                busy={busy}
+                runs={runs}
+                labels={labels}
+                inputs={inputs}
+                source={source}
+                change={edit}
+              />
             )
           ) : kind === 'ifc' ? (
             result ? (
@@ -355,8 +395,7 @@ export function Analysis({ study: s, request, readFile, preview, previewBusy }) 
                             const file = e.target.files[0]
                             if (!file) return
                             if (file.size > 100000) return fail('Use a CSV up to 100 KB')
-                            update({ csv: await file.text() })
-                            cite(file.name)
+                            edit({ ...inputs, csv: await file.text() }, file.name)
                           }}
                         />
                         <textarea
@@ -389,10 +428,7 @@ export function Analysis({ study: s, request, readFile, preview, previewBusy }) 
                       disabled={busy}
                       maxLength={200}
                       value={source}
-                      onChange={(e) => {
-                        show(null)
-                        cite(e.target.value)
-                      }}
+                      onChange={(e) => edit(inputs, e.target.value)}
                     />
                   </label>
                   <Btn className="text" disabled={busy} onClick={sampleData}>
@@ -419,8 +455,21 @@ export function Analysis({ study: s, request, readFile, preview, previewBusy }) 
               {error}
             </div>
           )}
+          {drafts[kind] && !result && (
+            <Btn className="text" disabled={busy} onClick={clear}>
+              Clear inputs
+            </Btn>
+          )}
           <section>
             <h3>Saved studies</h3>
+            {drafts[kind] && result && (
+              <Btn className="source" disabled={busy} onClick={() => select(kind)}>
+                <span>
+                  Unsaved inputs · {labels[kind]}
+                  <small>{drafts[kind].source || 'No source yet'}</small>
+                </span>
+              </Btn>
+            )}
             {runs.length === 0 && <small>No saved calculations.</small>}
             {runs.map((row) => (
               <Btn
