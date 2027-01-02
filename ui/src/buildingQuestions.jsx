@@ -5,6 +5,7 @@ import {
   buildingChange,
   comparison,
   optionIndex,
+  buildingDates,
   buildingPrice,
   lastReply,
   amount,
@@ -416,6 +417,7 @@ export function BuildingChat({
     if (follow && prior?.quantity) question = prior.quantity.split(' on ')[0] + ' on ' + follow[1]
     if (/^(?:show |what is )?(?:the )?(?:schedule|programme)$/.test(q))
       question = 'show the construction sequence'
+    question = buildingDates(q, part) || question
     const answer = await request(path + '/' + rev + '/ask', { question, part: part || null })
     if (answer.alternatives) showModel()
     return answer

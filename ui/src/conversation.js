@@ -7,6 +7,7 @@ export const clean = (text) =>
     .replace(/\s+/g, ' ')
     .replace(/^(?:please |can you |could you )+/, '')
     .replace(/^show me /, 'show ')
+    .replace(/^(what|when)['’]?s /, '$1 is ')
 export const amount = (n) =>
   n == null
     ? 'Unpriced'
@@ -89,6 +90,97 @@ export function measured(q) {
   return Object.hasOwn(measures, name) ? measures[name] : null
 }
 
+// The estimate lines behind a plain name, so “how much does the slab cost” includes its edge forms.
+const priced = [
+  [/^(?:floor |concrete |ground )?slab$|^floor$/, ['slab_m3', 'slab_edge_form_m2']],
+  [/^(?:pads|footings|pad footings|foundations)$/, ['pads_m3']],
+  [/^concrete$/, ['slab_m3', 'pads_m3']],
+  [/^formwork$|^edge forms$/, ['slab_edge_form_m2']],
+  [/^(?:structural )?steel$|^steelwork$/, ['frame_kg', 'plates_kg', 'bolts_each']],
+  [/^(?:steel |portal )?frames?$|^(?:portal|frame) steel$/, ['frame_kg']],
+  [/^base plates$/, ['plates_kg']],
+  [/^(?:anchors|anchor bolts)$/, ['bolts_each']],
+  [/^roof(?:ing| cover| cladding)?$/, ['roof_m2']],
+  [/^(?:external )?walls$|^wall cladding$/, ['wall_m2']],
+  [/^cladding$/, ['roof_m2', 'wall_m2']],
+]
+const whole = /^(?:whole |entire )?(?:building|warehouse|project|job)$/
+const work = '(?:it|(?:the )?(?:building|warehouse|project|job|work|programme|construction))'
+const finishes = new RegExp(
+  '^when (?:is|does|will) ' +
+    work +
+    ' (?:be )?(?:due to )?(?:finish|finished|complete|completed|done|ready|end)$' +
+    '|^what is the (?:finish|completion|end) date$',
+)
+const lasts = new RegExp(
+  '^how long (?:does|will|would) ' +
+    work +
+    ' take(?: to (?:build|finish|complete))?$' +
+    '|^how long is the (?:project|job|work|programme|construction)$',
+)
+const sizes = {
+  big: 'size',
+  large: 'size',
+  long: 'length',
+  wide: 'width',
+  high: 'height',
+  tall: 'height',
+}
+
+// Everyday wording for cost, size and dates. “This”, “that” and “it” have a cost only after another answer.
+export function plainQuestion(q) {
+  if (finishes.test(q)) return { kind: 'finish' }
+  if (lasts.test(q)) return { kind: 'duration' }
+  const size =
+    q.match(/^how (big|large|long|wide|high|tall) is the (?:building|warehouse)$/) ||
+    q.match(/^what (size|length|width|height) is the (?:building|warehouse)$/) ||
+    q.match(/^what is the (size|length|width|height) of the (?:building|warehouse)$/) ||
+    q.match(/^what is the (?:building|warehouse) (size|length|width|height)$/)
+  if (size) return { kind: 'size', of: sizes[size[1]] || size[1] }
+  if (/^what is the (?:total |overall )?(?:cost|price)$/.test(q)) return { kind: 'cost' }
+  const item = (q.match(/^(?:how much|what) (?:does|do|will|would) (.+) cost$/) ||
+    q.match(/^(?:what is|show) the (?:total )?(?:cost|price) of (.+)$/) ||
+    q.match(/^how much (?:is|are) (.+)$/))?.[1].replace(/^the /, '')
+  if (!item) return null
+  if (whole.test(item)) return { kind: 'cost' }
+  const metrics = priced.find(([name]) => name.test(item))?.[1]
+  return metrics ? { kind: 'cost', item, metrics } : null
+}
+
+function sizeReply(model, of) {
+  const { length, width, height, pitch, roof_form } = model.params
+  const metres = (n) => n.toLocaleString('en-NZ', { maximumFractionDigits: 3 }) + ' m'
+  const ridge =
+    roof_form === 'gable' && [width, height, pitch].every((n) => n != null)
+      ? height + (width / 2) * Math.tan((pitch * Math.PI) / 180)
+      : null
+  const needed = { size: [length, width], length: [length], width: [width], height: [height] }[of]
+  if (needed.some((n) => n == null)) throw new Error('That size is missing from this model.')
+  return {
+    summary:
+      'The warehouse is ' +
+      {
+        size: () => metres(length) + ' long and ' + metres(width) + ' wide',
+        length: () => metres(length) + ' long',
+        width: () => metres(width) + ' wide',
+        height: () =>
+          metres(height) +
+          ' high at the eaves' +
+          (ridge == null ? '' : ' and ' + metres(ridge) + ' at the ridge'),
+      }[of]() +
+      '.',
+    rows: [
+      ['Length', length],
+      ['Width', width],
+      ['Eaves height', height],
+      ['Ridge height', ridge],
+    ]
+      .filter(([, n]) => n != null)
+      .map(([label, n]) => [label, metres(n)]),
+    sources: ['length', 'width', 'height', 'pitch'],
+  }
+}
+
 export function warehouseReply(study, text, selected, prior) {
   const q = clean(text)
   const { model, bill, programme } = study
@@ -118,6 +210,8 @@ export function warehouseReply(study, text, selected, prior) {
       summary: 'These draft files use the saved model and its study inputs.',
       files: ['drawings.pdf', 'soq.xlsx', 'project.xml', 'activities.xer', 'review.zip'],
     }
+  const plain = plainQuestion(q)
+  if (plain?.kind === 'size') return sizeReply(model, plain.of)
   const ask = measured(q)
   if (ask) {
     const { keys, of, sources, note } = ask
@@ -190,12 +284,13 @@ export function warehouseReply(study, text, selected, prior) {
     }
   }
   if (
-    /^(?:how much (?:does|will|would) (?:this|that|it|the warehouse|the project) cost|what (?:does|will|would) (?:that|this|it) cost|what is the (?:cost|estimate|price|total cost)|break down the costs|show costs|price (?:that|it))$/.test(
+    plain?.kind === 'cost' ||
+    /^(?:how much (?:does|will|would) (?:this|that|it) cost|what (?:does|will|would) (?:that|this|it) cost|what is the estimate|break down the costs|show costs|price (?:that|it))$/.test(
       q,
     )
   ) {
     const follow = /\b(that|this|it)\b/.test(q)
-    const metrics = follow && !(q.includes('this') && selected) && prior?.metrics
+    const metrics = plain?.metrics || (follow && !(q.includes('this') && selected) && prior?.metrics)
     const part = follow && !metrics && (q.includes('this') ? selected : prior?.part || selected)
     if (follow && prior?.alternatives && !part)
       throw new Error('Choose an option to review its cost first.')
@@ -220,7 +315,11 @@ export function warehouseReply(study, text, selected, prior) {
       return { summary: 'All matching lines are unpriced.', metrics: metrics || undefined }
     return {
       summary:
-        (metrics ? 'For those quantities' : 'For the measured work') +
+        (plain?.item
+          ? 'For the ' + plain.item
+          : metrics
+            ? 'For those quantities'
+            : 'For the measured work') +
         ', the priced subtotal is ' +
         amount(cents / 100) +
         '.' +
@@ -232,20 +331,19 @@ export function warehouseReply(study, text, selected, prior) {
     }
   }
   if (
-    /^(?:show |what is )?(?:the )?(?:construction sequence|schedule|programme|finish date)$|^when (?:does|will) (?:the project|the warehouse|it) finish$/.test(
-      q,
-    )
+    plain ||
+    /^(?:show |what is )?(?:the )?(?:construction sequence|schedule|programme|finish date)$/.test(q)
   ) {
     const tasks = programme.tasks
+    const [start] = tasks.map((t) => t.start).sort()
+    const [end] = tasks.map((t) => t.end).sort().reverse()
+    const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1
     return {
-      summary: programme.dated
-        ? 'Planned finish ' +
-          tasks
-            .map((t) => t.end)
-            .sort()
-            .at(-1) +
-          '.'
-        : 'No calendar has been supplied.',
+      summary: !programme.dated
+        ? 'No calendar has been supplied.'
+        : plain?.kind === 'duration'
+          ? days + ' calendar days, from ' + start + ' to ' + end + '.'
+          : 'Planned finish ' + end + '.',
       rows: tasks.map((t) => [t.title, programme.dated ? t.start + ' – ' + t.end : t.id]),
       note: programme.warning,
       files: programme.dated ? ['project.xml', 'activities.xer'] : [],
@@ -279,6 +377,8 @@ export function optionIndex(q) {
   return /[a-i]/.test(match[1]) ? match[1].charCodeAt(0) - 97 : Number(match[1]) - 1
 }
 export function buildingPrice(q, part, prior) {
+  const plain = plainQuestion(q)
+  if (plain?.kind === 'cost' && !plain.item) return 'priced subtotal'
   if (
     !/^(?:how much (?:does|will|would) (?:the (?:project|building)|it|that|this|this part) cost|what (?:does|will|would) (?:that|this|it|this part) cost|show (?:the )?(?:estimate|costs)|what is the (?:cost|price|estimate|total cost)|price (?:it|that|this))$/.test(
       q,
@@ -296,6 +396,11 @@ export function buildingPrice(q, part, prior) {
       throw new Error('Ask about a quantity or select a part before asking for its cost.')
   }
   return 'priced subtotal'
+}
+
+export function buildingDates(q, part) {
+  if (!['finish', 'duration'].includes(plainQuestion(q)?.kind)) return null
+  return part && /\bit\b/.test(q) ? 'when does this part finish' : 'when does the project finish'
 }
 
 export function warehouseEdits(q) {

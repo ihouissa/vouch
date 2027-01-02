@@ -6,6 +6,7 @@ import {
   evidenceQuestion,
   sourceDecision,
   measured,
+  plainQuestion,
   warehouseReply,
   buildRequest,
   lastReply,
@@ -182,6 +183,7 @@ export function WarehouseChat({
       if (
         after.model &&
         (measured(q) ||
+          plainQuestion(q) ||
           /^(?:show (?:the )?(?:drawings|plans|estimate|programme)|how much (?:slab |pad )?concrete(?: do we need| is in the slabs?)?|show quantities)$/.test(
             q,
           ))
