@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildingChange,
+  buildingDates,
   buildingPrice,
   buildingView,
   buildRequest,
@@ -12,6 +13,7 @@ import {
   comparison,
   lastReply,
   optionIndex,
+  plainQuestion,
   rankOptions,
   warehouseEdits,
   warehouseReply,
@@ -102,6 +104,81 @@ test('a question about one quantity gets that quantity first', () => {
 test('questions about a price, a view or an edit are not read as quantities', () => {
   for (const q of ['how much is the steel', 'show cladding', 'show steel', 'add steel weight', 'steel'])
     assert.equal(measured(q), null)
+})
+test('plain questions about cost, size and dates get a direct answer', () => {
+  const line = (label, metric, cost) => ({ label, metric, cost, parts: [] })
+  const study = {
+    model: {
+      params: { length: 30, width: 20, height: 6, pitch: 10, roof_form: 'gable' },
+      totals: {},
+      elements: [],
+    },
+    bill: {
+      scope: 'Trial inputs only',
+      rows: [
+        line('Floor slab', 'slab_m3', 100.1),
+        line('Slab edge forms', 'slab_edge_form_m2', 20.2),
+        line('Pad concrete', 'pads_m3', 3),
+        line('Portal steel', 'frame_kg', 1000),
+        line('Base plates, gross', 'plates_kg', 200),
+        line('Anchors', 'bolts_each', null),
+      ],
+    },
+    programme: {
+      dated: true,
+      tasks: [
+        { title: 'Roof', start: '2027-03-10', end: '2027-04-02' },
+        { title: 'Pads', start: '2027-03-29', end: '2027-03-30' },
+      ],
+    },
+  }
+  const reply = (q, prior) => warehouseReply(study, q, null, prior)
+  for (const q of ['What’s the cost?', 'whats the price', 'How much is the building?'])
+    assert.match(reply(q).summary, /^For the measured work, .* NZD 1,323\.30\. 1 unpriced\.$/)
+
+  const slab = reply('How much does the slab cost?')
+  assert.equal(slab.summary, 'For the slab, the priced subtotal is NZD 120.30.')
+  assert.equal(reply('What will that cost?', slab).rows.length, 2)
+  assert.match(reply('How much is the steel?').summary, /^For the steel, .* NZD 1,200\.00\. 1 unpriced/)
+  // A named item is never priced as the item of the answer before it.
+  assert.match(reply('What do the pads cost?', slab).summary, /NZD 3\.00/)
+  assert.throws(() => reply('How much is the roof?'), /No matching estimate lines/)
+
+  assert.equal(reply('How big is the building?').summary, 'The warehouse is 30 m long and 20 m wide.')
+  assert.equal(reply('How long is the warehouse?').summary, 'The warehouse is 30 m long.')
+  // 6 + 10 × tan 10° = 7.763
+  assert.match(reply('How high is the building?').summary, /6 m high at the eaves and 7\.763 m at the/)
+  const unknown = { ...study, model: { ...study.model, params: { length: 30 } } }
+  assert.throws(() => warehouseReply(unknown, 'How big is the building?'), /missing/)
+
+  for (const q of [
+    'When will it be finished?',
+    'When does the warehouse finish?',
+    'What’s the finish date?',
+  ])
+    assert.equal(reply(q).summary, 'Planned finish 2027-04-02.')
+  for (const q of ['How long will it take?', 'How long is the project?'])
+    assert.equal(reply(q).summary, '24 calendar days, from 2027-03-10 to 2027-04-02.')
+  const undated = { ...study, programme: { dated: false, tasks: [{ title: 'Pads', id: 'pads' }] } }
+  assert.match(warehouseReply(undated, 'How long will it take?').summary, /No calendar/)
+})
+test('plain wording does not catch edits, follow-ups or unknown items', () => {
+  for (const q of [
+    'what does that cost',
+    'how much is it',
+    'how much is the crane',
+    'how long is the slab',
+    'when is this part due',
+    'how much concrete do we need',
+    'set the cost of the slab',
+  ])
+    assert.equal(plainQuestion(q), null)
+  assert.equal(buildingPrice('what does the building cost', 'L2-S1', null), 'priced subtotal')
+  assert.equal(buildingPrice('how much does the slab cost', null, null), null)
+  assert.equal(buildingDates('when does it finish', null), 'when does the project finish')
+  assert.equal(buildingDates('when does it finish', 'L2-S1'), 'when does this part finish')
+  assert.equal(buildingDates('when does the building finish', 'L2-S1'), 'when does the project finish')
+  assert.equal(buildingDates('show drawings', null), null)
 })
 test('only explicit requests start imports or invoke project tools', () => {
   assert.ok(buildRequest('Please build a model from these drawings'))
